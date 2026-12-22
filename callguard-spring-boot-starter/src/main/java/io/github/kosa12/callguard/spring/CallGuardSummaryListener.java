@@ -1,5 +1,6 @@
 package io.github.kosa12.callguard.spring;
 
+import org.jspecify.annotations.NonNull;
 import org.junit.platform.launcher.TestExecutionListener;
 import org.junit.platform.launcher.TestPlan;
 
@@ -7,7 +8,7 @@ import org.junit.platform.launcher.TestPlan;
 public final class CallGuardSummaryListener implements TestExecutionListener {
 
     @Override
-    public void testPlanExecutionFinished(TestPlan testPlan) {
+    public void testPlanExecutionFinished(@NonNull TestPlan testPlan) {
         RunReport.printSummary();
     }
 }

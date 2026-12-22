@@ -39,7 +39,7 @@ public final class CallGuardFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String flowId = recorder.open(req.getMethod() + " " + req.getRequestURI(), testName.apply(req));
-        try (var scope = context.bind(flowId)) {
+        try (var _ = context.bind(flowId)) {
             chain.doFilter(req, res);
         } finally {
             analyze(flowId);

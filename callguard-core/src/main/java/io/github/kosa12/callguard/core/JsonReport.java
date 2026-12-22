@@ -92,7 +92,7 @@ public final class JsonReport {
                     write(e.getValue(), sb, depth + 1);
                     sb.append(++n < m.size() ? ",\n" : "\n");
                 }
-                sb.append("  ".repeat(depth)).append('}');
+                sb.repeat("  ", depth).append('}');
             }
             case List<?> l -> {
                 if (l.isEmpty()) {
@@ -105,7 +105,7 @@ public final class JsonReport {
                     write(l.get(i), sb, depth + 1);
                     sb.append(i + 1 < l.size() ? ",\n" : "\n");
                 }
-                sb.append("  ".repeat(depth)).append(']');
+                sb.repeat("  ", depth).append(']');
             }
             case Number n -> sb.append(n);
             case Boolean b -> sb.append(b);

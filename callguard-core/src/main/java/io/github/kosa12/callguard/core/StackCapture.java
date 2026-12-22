@@ -3,7 +3,6 @@ package io.github.kosa12.callguard.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** Captures the application-level call path of the current thread, outermost frame first. */
 public final class StackCapture {

@@ -2,7 +2,6 @@ package io.github.kosa12.callguard.core;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -44,7 +43,7 @@ public final class Http001Rule implements DetectionRule {
             if (!method.equals("GET") && !method.equals("HEAD") && !method.equals("OPTIONS")) {
                 // a write may change what the next read returns: close this host's open groups
                 groups.entrySet().removeIf(e -> {
-                    boolean same = e.getValue().get(0).authority().equals(inv.authority());
+                    boolean same = e.getValue().getFirst().authority().equals(inv.authority());
                     if (same) {
                         flush(flow, e.getValue(), out);
                     }
@@ -64,7 +63,7 @@ public final class Http001Rule implements DetectionRule {
             return;
         }
         List<Invocation> redundant = group.subList(maxOccurrences, group.size());
-        Invocation first = group.get(0);
+        Invocation first = group.getFirst();
         out.add(new Violation(ID, "Potentially redundant downstream HTTP request", flow,
                 first.method() + " " + first.url(), List.copyOf(group), redundant.size(),
                 redundant.stream().mapToLong(Invocation::durationMs).sum(), confidence(group),

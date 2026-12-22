@@ -4,8 +4,7 @@ package io.github.kosa12.callguard.core;
 public record Frame(String className, String method, String file, int line) {
 
     public String simpleClassName() {
-        String simple = className.substring(className.lastIndexOf('.') + 1);
-        return simple;
+        return className.substring(className.lastIndexOf('.') + 1);
     }
 
     public boolean sameMethod(Frame other) {

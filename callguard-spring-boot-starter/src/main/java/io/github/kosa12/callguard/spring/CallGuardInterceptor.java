@@ -1,6 +1,5 @@
 package io.github.kosa12.callguard.spring;
 
-import io.github.kosa12.callguard.core.DefaultFingerprintStrategy;
 import io.github.kosa12.callguard.core.ExecutionContextProvider;
 import io.github.kosa12.callguard.core.FingerprintStrategy;
 import io.github.kosa12.callguard.core.FlowRecorder;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
@@ -41,7 +41,7 @@ public final class CallGuardInterceptor implements ClientHttpRequestInterceptor 
     }
 
     @Override
-    public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
+    public ClientHttpResponse intercept(HttpRequest request, byte @NonNull [] body, @NonNull ClientHttpRequestExecution execution) throws IOException {
         Optional<String> flowId = context.currentFlowId();
         if (flowId.isEmpty()) {
             // Outside any business flow. If this is a test calling its own local server, name the test, so that
