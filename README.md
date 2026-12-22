@@ -40,9 +40,9 @@ Not on Maven Central yet. Run `mvn install` here, then add to your application:
 
 ```xml
 <dependency>
-    <groupId>io.github.kosamatyas</groupId>
+    <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -113,3 +113,7 @@ It is a microbenchmark of the interceptor alone. Reproduce with `mvn verify -Dca
 ## Building
 
 `mvn verify` builds and tests everything. `callguard-example` is a shop app with a deliberate redundant call.
+
+## License
+
+[Apache License 2.0](LICENSE)

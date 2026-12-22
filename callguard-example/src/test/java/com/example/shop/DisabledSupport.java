@@ -2,8 +2,8 @@ package com.example.shop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.kosamatyas.callguard.spring.CallGuardInterceptor;
-import io.github.kosamatyas.callguard.spring.ReportCollector;
+import io.github.kosa12.callguard.spring.CallGuardInterceptor;
+import io.github.kosa12.callguard.spring.ReportCollector;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;

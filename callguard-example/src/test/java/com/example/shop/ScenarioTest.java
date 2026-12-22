@@ -9,10 +9,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import io.github.kosamatyas.callguard.core.Violation;
-import io.github.kosamatyas.callguard.core.Violation.Confidence;
-import io.github.kosamatyas.callguard.spring.CallGuardInterceptor;
-import io.github.kosamatyas.callguard.spring.RunReport;
+import io.github.kosa12.callguard.core.Violation;
+import io.github.kosa12.callguard.core.Violation.Confidence;
+import io.github.kosa12.callguard.spring.CallGuardInterceptor;
+import io.github.kosa12.callguard.spring.RunReport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;

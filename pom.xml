@@ -3,13 +3,34 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.github.kosamatyas</groupId>
+    <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
     <name>CallGuard</name>
     <description>Detects redundant downstream HTTP calls in Spring Boot business flows during integration tests.</description>
-    <!-- Before publishing to Maven Central, add <url>, <licenses>, <developers> and <scm>. -->
+    <url>https://github.com/kosa12/CallGuard</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>kosa12</id>
+            <name>kosa12</name>
+            <url>https://github.com/kosa12</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/kosa12/CallGuard.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/kosa12/CallGuard.git</developerConnection>
+        <url>https://github.com/kosa12/CallGuard</url>
+    </scm>
 
     <modules>
         <module>callguard-core</module>
@@ -35,12 +56,12 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>io.github.kosamatyas</groupId>
+                <groupId>io.github.kosa12</groupId>
                 <artifactId>callguard-core</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.kosamatyas</groupId>
+                <groupId>io.github.kosa12</groupId>
                 <artifactId>callguard-spring-boot-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
