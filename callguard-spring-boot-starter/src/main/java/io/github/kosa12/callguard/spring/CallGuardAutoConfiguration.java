@@ -21,13 +21,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.restclient.RestClientCustomizer;
-import org.springframework.boot.restclient.RestTemplateCustomizer;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestTemplate;
 
 @AutoConfiguration
 @EnableConfigurationProperties(CallGuardProperties.class)
@@ -89,22 +87,31 @@ public class CallGuardAutoConfiguration {
     // Nested and conditional by name: an application without spring-boot-restclient must still start.
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.boot.restclient.RestClientCustomizer")
-    static class ClientConfiguration {
-
-        @Bean
-        RestTemplateCustomizer callGuardRestTemplateCustomizer(CallGuardInterceptor i) {
-            return (RestTemplate rt) -> addOnce(rt.getInterceptors(), i);
-        }
+    static class RestClientConfiguration {
 
         @Bean
         RestClientCustomizer callGuardRestClientCustomizer(CallGuardInterceptor i) {
             return (RestClient.Builder b) -> b.requestInterceptors(list -> addOnce(list, i));
         }
+    }
 
-        private static void addOnce(List<ClientHttpRequestInterceptor> list, CallGuardInterceptor i) {
-            if (list.stream().noneMatch(x -> x instanceof CallGuardInterceptor)) {
-                list.add(i);
-            }
+    // RestTemplate is deprecated for removal (Spring 7.1) but still widely used. Kept apart from RestClient so that
+    // a Spring version without it simply skips this class.
+    @SuppressWarnings("removal")
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = {"org.springframework.boot.restclient.RestTemplateCustomizer",
+            "org.springframework.web.client.RestTemplate"})
+    static class RestTemplateConfiguration {
+
+        @Bean
+        org.springframework.boot.restclient.RestTemplateCustomizer callGuardRestTemplateCustomizer(CallGuardInterceptor i) {
+            return (org.springframework.web.client.RestTemplate rt) -> addOnce(rt.getInterceptors(), i);
+        }
+    }
+
+    private static void addOnce(List<ClientHttpRequestInterceptor> list, CallGuardInterceptor i) {
+        if (list.stream().noneMatch(x -> x instanceof CallGuardInterceptor)) {
+            list.add(i);
         }
     }
 

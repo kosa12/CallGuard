@@ -32,7 +32,8 @@ Confidence: HIGH
 
 ## Requirements
 
-Java 25+, Spring Boot 4.2 (tested), a servlet web application.
+Java 25+, Spring Boot 4.0, 4.1 or 4.2 (tested), and a servlet web application. Spring Boot 3 is not supported: the
+application starts, but no outgoing calls are watched.
 
 ## Install
 
@@ -54,8 +55,14 @@ The run ends with a summary such as `CallGuard: 15 business flow(s), 29 outgoing
 into a warning when no requests or no outgoing calls were seen, because that means nothing was checked. It cannot tell
 when only *some* of your clients are unwatched. Your IDE completes and documents the `callguard.*` properties.
 
-Only clients built from Spring's `RestClient.Builder` or `RestTemplateBuilder` are instrumented, which needs
-`spring-boot-restclient` in your application.
+| Client | Watched |
+|---|---|
+| `RestClient` from the injected `RestClient.Builder` | Yes |
+| HTTP interfaces (`@HttpExchange` with `@ImportHttpServices`) over `RestClient` | Yes |
+| `RestTemplate` from `RestTemplateBuilder` (deprecated by Spring 7.1) | Yes |
+| `WebClient`, Feign, hand-built clients | No |
+
+Your application needs `spring-boot-restclient` for any of these to be watched.
 
 ## Configuration
 

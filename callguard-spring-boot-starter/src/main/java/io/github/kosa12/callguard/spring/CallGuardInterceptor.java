@@ -74,8 +74,10 @@ public final class CallGuardInterceptor implements ClientHttpRequestInterceptor 
             String scheme = uri.getScheme();
             int port = uri.getPort() != -1 ? uri.getPort() : "https".equalsIgnoreCase(scheme) ? 443 : 80;
             Map<String, List<String>> query = new HashMap<>(UriComponentsBuilder.fromUri(uri).build().getQueryParams());
+            Map<String, List<String>> headers = new HashMap<>();
+            request.getHeaders().forEach(headers::put);
             RequestDescriptor d = new RequestDescriptor(request.getMethod().name(), scheme, uri.getHost(), port,
-                    uri.getRawPath() == null ? "" : uri.getRawPath(), query, new HashMap<>(request.getHeaders().asMultiValueMap()), body);
+                    uri.getRawPath() == null ? "" : uri.getRawPath(), query, headers, body);
             recorder.record(new Invocation(UUID.randomUUID().toString(), flowId, d.method(), scheme, d.host(), port, d.path(),
                     d.displayQuery(), fingerprints.fingerprint(d), status, (System.nanoTime() - t0) / 1_000_000, start,
                     stacks.capture(), error));

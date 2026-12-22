@@ -11,18 +11,22 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
 
-/** Test-only business flows; each endpoint makes a specific pattern of downstream calls. */
+/** Test-only business flows (RestTemplate is deprecated, but apps still use it, so it stays covered); each endpoint makes a specific pattern of downstream calls. */
+@SuppressWarnings("removal")
 @RestController
 @RequestMapping("/scenario")
 class ScenarioController {
 
+    private final CustomerApi customerApi;
     private final String baseUrl;
     private final RestClient http;
     private final RestClient apacheClient;
     private final RestTemplate apacheTemplate;
     private final RestTemplate customTemplate;
 
-    ScenarioController(RestClient.Builder builder, RestTemplateBuilder templates, @Value("${customer-service.url}") String baseUrl) {
+    ScenarioController(RestClient.Builder builder, RestTemplateBuilder templates, @Value("${customer-service.url}") String baseUrl,
+            CustomerApi customerApi) {
+        this.customerApi = customerApi;
         this.baseUrl = baseUrl;
         this.http = builder.baseUrl(baseUrl).build();
         this.apacheClient = http.mutate().requestFactory(new HttpComponentsClientHttpRequestFactory()).build();
@@ -120,6 +124,13 @@ class ScenarioController {
     String healthTwice() {
         get("/health");
         get("/health");
+        return "ok";
+    }
+
+    @GetMapping("/http-interface")
+    String httpInterface() {
+        customerApi.customer(42);
+        customerApi.customer(42);
         return "ok";
     }
 

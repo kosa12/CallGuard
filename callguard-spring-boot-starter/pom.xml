@@ -19,6 +19,8 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
+            <!-- provided: a transitive version would override the application's own Spring Boot -->
+            <scope>provided</scope>
         </dependency>
         <!-- The application supplies these; CallGuard only hooks into them when present. -->
         <dependency>

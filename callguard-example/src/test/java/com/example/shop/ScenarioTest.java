@@ -28,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.web.client.HttpServerErrorException;
 
 /** Detection accuracy against real HTTP: every scenario makes actual calls to WireMock over a real server port. */
+@SuppressWarnings("removal")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ScenarioTest extends ShopTestSupport {
 
@@ -199,6 +200,16 @@ class ScenarioTest extends ShopTestSupport {
         awaitFlows(1);
         assertThat(onlyViolation().invocations()).hasSize(2);
         Downstream.SERVER.verify(2, getRequestedFor(urlEqualTo("/customers/42")).withHeader("User-Agent", containing("Apache-HttpClient")));
+    }
+
+    @Test
+    void declarativeHttpInterfaceClientsAreInstrumented() {
+        call("/scenario/http-interface");
+        awaitFlows(1);
+        Violation v = onlyViolation();
+        assertThat(v.invocations()).hasSize(2);
+        // the generated proxy is filtered out: the report points at the caller
+        assertThat(v.invocations().get(0).stack().getLast().method()).isEqualTo("httpInterface");
     }
 
     // 22
