@@ -18,7 +18,7 @@ public final class ConsoleReporter implements Reporter {
 
     public static String format(Violation v) {
         StringBuilder sb = new StringBuilder("\n");
-        sb.append("CallGuard — ").append(v.rule()).append('\n').append(v.title()).append("\n\n");
+        sb.append("CallGuard - ").append(v.rule()).append('\n').append(v.title()).append("\n\n");
         if (v.flow().testName() != null) {
             sb.append("Test: ").append(v.flow().testName()).append('\n');
         }

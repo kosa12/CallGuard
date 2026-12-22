@@ -5,7 +5,7 @@ No production code changes, no test changes, no collector or database. It only o
 suppressed or altered.
 
 ```
-CallGuard — HTTP001
+CallGuard - HTTP001
 Potentially redundant downstream HTTP request
 
 Test: OrderFlowIT.functionallyCorrectButFetchesCustomerTwice
@@ -94,7 +94,9 @@ A server thread cannot tell by itself which test sent a request. CallGuard knows
 Otherwise (e.g. two parallel tests using `RestClient.create` or RestAssured against one server) the test name is left
 empty, and in FAIL mode the last of the overlapping tests fails, saying the finding may belong to another one.
 
-The header is added only to a test's own calls to `localhost`; application calls are never changed.
+> [!NOTE]
+> CallGuard adds the `X-CallGuard-Test` header to a test's own calls to `localhost` when the client was built by
+> Spring. Application calls to other services are never changed.
 
 ## Limitations
 
