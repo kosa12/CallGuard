@@ -1,5 +1,6 @@
 package io.github.kosa12.callguard.spring.report;
 
+import io.github.kosa12.callguard.core.report.Baseline;
 import io.github.kosa12.callguard.core.report.JsonReport;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.io.IOException;
@@ -22,6 +23,7 @@ public final class RunReport {
 
     private static final Map<Path, List<ReportCollector>> COLLECTORS = new ConcurrentHashMap<>();
     private static final List<ReportCollector> SUMMARIZED = new CopyOnWriteArrayList<>();
+    private static final Map<Path, List<ReportCollector>> BASELINES = new ConcurrentHashMap<>();
     private static final AtomicBoolean HOOK = new AtomicBoolean();
 
     private RunReport() {
@@ -35,6 +37,16 @@ public final class RunReport {
         if (console) {
             SUMMARIZED.add(collector);
         }
+        writeAtExit();
+    }
+
+    /** At JVM exit, add what this collector found to the baseline file. */
+    public static void updateBaseline(ReportCollector collector, Path file) {
+        BASELINES.computeIfAbsent(file.toAbsolutePath(), f -> new CopyOnWriteArrayList<>()).add(collector);
+        writeAtExit();
+    }
+
+    private static void writeAtExit() {
         if (HOOK.compareAndSet(false, true)) {
             Runtime.getRuntime().addShutdownHook(new Thread(RunReport::writeAll, "callguard-report"));
         }
@@ -46,6 +58,10 @@ public final class RunReport {
             System.out.println(summary(SUMMARIZED.stream().mapToLong(ReportCollector::flows).sum(),
                     SUMMARIZED.stream().mapToLong(ReportCollector::calls).sum(),
                     SUMMARIZED.stream().mapToInt(c -> c.violations().size()).sum()));
+            long accepted = SUMMARIZED.stream().mapToLong(c -> c.violations().stream().filter(c::isAccepted).count()).sum();
+            if (accepted > 0) {
+                System.out.println("CallGuard: " + accepted + " of the findings are accepted by the baseline.");
+            }
         }
     }
 
@@ -63,8 +79,15 @@ public final class RunReport {
         return line;
     }
 
-    /** Writes {@code report.json} for every registered output directory. Also callable from tests. */
+    /** Writes {@code report.json} for every registered output directory, and baselines being updated. Also callable from tests. */
     public static void writeAll() {
+        BASELINES.forEach((file, collectors) -> {
+            try {
+                Baseline.add(file, collectors.stream().flatMap(c -> c.distinctFindings().stream()).toList());
+            } catch (IOException e) {
+                throw new UncheckedIOException("CallGuard could not write " + file, e);
+            }
+        });
         COLLECTORS.forEach((dir, collectors) -> {
             long flows = 0;
             long calls = 0;

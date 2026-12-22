@@ -48,7 +48,7 @@ CallGuard is not on Maven Central yet. Clone this repository, run `mvn install` 
 <dependency>
     <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-spring-boot-starter</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -78,6 +78,40 @@ mvn verify -Dcallguard.mode=FAIL
 
 or set it per test with `@SpringBootTest(properties = "callguard.mode=FAIL")`, or for all tests in
 `src/test/resources/config/application.properties`. The failure message lists the path of each call.
+
+## Adopting it in an existing application
+
+A baseline lets you fail the build on **new** redundant calls while you still have old ones to fix. It is off unless you
+set a file.
+
+1. Record the current findings, running your whole suite, and commit the file:
+
+   ```
+   mvn verify -Dcallguard.baseline.file=callguard-baseline.txt -Dcallguard.baseline.update=true
+   ```
+
+2. Point your tests at it, for example in `src/test/resources/config/application.properties`:
+
+   ```properties
+   callguard.mode=FAIL
+   callguard.baseline.file=callguard-baseline.txt
+   ```
+
+The path is relative to the directory the tests run in (the module directory with Maven). Findings in the file are still
+reported, but do not fail tests. Each line is one finding:
+
+```
+HTTP001 | GET /carts/{id} | GET http://localhost/customers/{id}
+```
+
+- A finding is recognised by the rule, the incoming endpoint and the downstream request. Line numbers and test names do
+  not matter.
+- Path segments containing a digit (except versions such as `v2`) become `{id}`, query values are ignored, and local
+  addresses lose their port, so different test data and random ports still match.
+- Names and other IDs without digits cannot be recognised: replace that segment with `*`.
+- Updating only adds lines. Delete a line once the call is fixed, so that it cannot come back unnoticed.
+- A failure message includes the line to add if you decide to accept the finding.
+- If the file cannot be read, nothing is accepted and CallGuard logs a warning.
 
 ## When a finding is expected
 
@@ -186,6 +220,8 @@ All properties are optional, and your IDE completes and documents them.
 | `http.ignored-query-params` | | Query parameters that do not make requests different |
 | `http.max-invocations-per-flow` | `1000` | Most calls recorded per request |
 | `exclude.paths` | `/actuator/**,/oauth/token,/health` | Downstream paths never reported |
+| `baseline.file` | | File of accepted findings; no baseline unless set |
+| `baseline.update` | `false` | Add this run's findings to the file and fail nothing |
 | `reporting.console` | `true` | Print findings and the summary |
 | `reporting.json` | `true` | Write `report.json` |
 | `reporting.output-directory` | `target/callguard` | Where `report.json` goes |

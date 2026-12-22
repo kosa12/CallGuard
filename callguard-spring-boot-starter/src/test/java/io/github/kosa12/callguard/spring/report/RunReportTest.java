@@ -42,6 +42,65 @@ class RunReportTest {
     }
 
     @Test
+    void saysWhenABaselineCannotBeWritten() throws Exception {
+        Path blocker = Path.of("target", "not-a-directory-either");
+        Files.createDirectories(blocker.getParent());
+        Files.writeString(blocker, "a file where a directory should be");
+        RunReport.updateBaseline(new ReportCollector(), blocker.resolve("baseline.txt"));
+        try {
+            assertThatThrownBy(RunReport::writeAll).isInstanceOf(UncheckedIOException.class).hasMessageContaining("could not write");
+        } finally {
+            var field = RunReport.class.getDeclaredField("BASELINES");
+            field.setAccessible(true);
+            ((java.util.Map<?, ?>) field.get(null)).clear(); // so that the shutdown hook can write normally
+            Files.delete(blocker);
+        }
+    }
+
+    @Test
+    void theSummarySaysHowManyFindingsTheBaselineAccepts() throws Exception {
+        var call = new io.github.kosa12.callguard.core.model.Invocation("i", "f", "GET", "http", "svc", 80, "/a", "", "fp", 200, 1,
+                java.time.Instant.EPOCH, java.util.List.of(), null);
+        var flow = new io.github.kosa12.callguard.core.model.FlowSnapshot("f", "GET /x", null, java.util.List.of(call), 0);
+        var collector = new ReportCollector(io.github.kosa12.callguard.core.report.Baseline.of(
+                java.util.List.of("HTTP001 | GET /x | GET http://svc/a")));
+        collector.report(flow, java.util.List.of(new io.github.kosa12.callguard.core.model.Violation("HTTP001", "t", flow, "r",
+                java.util.List.of(call, call), 1, 1, io.github.kosa12.callguard.core.model.Violation.Confidence.HIGH, "r")));
+        RunReport.register(collector, null, true);
+        var original = System.out;
+        var printed = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(printed));
+        try {
+            RunReport.printSummary();
+        } finally {
+            System.setOut(original);
+            collector.clear();
+        }
+        assertThat(printed.toString()).contains("1 of the findings are accepted by the baseline");
+    }
+
+    @Test
+    void anUpdatedBaselineKeepsFindingsClearedDuringTheRun(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var collector = new ReportCollector();
+        for (String path : java.util.List.of("/a", "/b")) {
+            var call = new io.github.kosa12.callguard.core.model.Invocation("i", "f", "GET", "http", "svc", 80, path, "", "fp", 200,
+                    1, java.time.Instant.EPOCH, java.util.List.of(), null);
+            var flow = new io.github.kosa12.callguard.core.model.FlowSnapshot("f", "GET /x", null, java.util.List.of(call), 0);
+            collector.report(flow, java.util.List.of(new io.github.kosa12.callguard.core.model.Violation("HTTP001", "t", flow, "r",
+                    java.util.List.of(call, call), 1, 1, io.github.kosa12.callguard.core.model.Violation.Confidence.HIGH, "r")));
+            collector.clear();
+        }
+        Path file = dir.resolve("baseline.txt");
+        RunReport.updateBaseline(collector, file);
+        RunReport.writeAll();
+        assertThat(Files.readAllLines(file)).contains("HTTP001 | GET /x | GET http://svc/a",
+                "HTTP001 | GET /x | GET http://svc/b");
+        var field = RunReport.class.getDeclaredField("BASELINES");
+        field.setAccessible(true);
+        ((java.util.Map<?, ?>) field.get(null)).clear(); // the directory is about to be deleted
+    }
+
+    @Test
     void warnsWhenNothingWasWatched() {
         assertThat(RunReport.summary(0, 0, 0)).startsWith("WARNING").contains("No incoming requests");
         assertThat(RunReport.summary(3, 0, 0)).startsWith("WARNING").contains("3 business flow(s)", "No outgoing calls");

@@ -3,6 +3,7 @@ package io.github.kosa12.callguard.spring.test;
 import io.github.kosa12.callguard.spring.CallGuardProperties;
 import io.github.kosa12.callguard.spring.report.ReportCollector;
 import io.github.kosa12.callguard.core.record.FlowRecorder;
+import io.github.kosa12.callguard.core.report.Baseline;
 import io.github.kosa12.callguard.core.model.Frame;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.util.List;
@@ -44,7 +45,11 @@ public final class CallGuardTestListener implements TestExecutionListener {
         }
         if (collector != null) {
             // a finding of unknown origin is raised by the last of the overlapping tests, so it is raised exactly once
-            fail(name(c), collector.claim(name(c), last), props);
+            List<Violation> claimed = collector.claim(name(c), last);
+            if (!props.getBaseline().isUpdate()) {
+                ReportCollector known = collector;
+                fail(name(c), claimed.stream().filter(v -> !known.isAccepted(v)).toList(), props);
+            }
         }
     }
 
@@ -56,17 +61,20 @@ public final class CallGuardTestListener implements TestExecutionListener {
         if (!found.isEmpty()) {
             StringBuilder sb = new StringBuilder("CallGuard (mode FAIL): ").append(found.size())
                     .append(" violation(s) in ").append(test).append('\n');
-            found.forEach(v -> describe(sb, v));
+            found.forEach(v -> describe(sb, v, props));
             throw new AssertionError(sb.toString());
         }
     }
 
     /** Each call's path, so the failure is actionable without scrolling back to the console report. */
-    private static void describe(StringBuilder sb, Violation v) {
+    private static void describe(StringBuilder sb, Violation v, CallGuardProperties props) {
         sb.append("  ").append(v.rule()).append(' ').append(v.request()).append(" x").append(v.invocations().size())
                 .append(" in ").append(v.flow().entryPoint()).append(" (confidence ").append(v.confidence()).append(')')
                 .append(v.flow().testName() == null ? " [may belong to another test that ran in parallel]" : "")
                 .append('\n');
+        if (props.getBaseline().getFile() != null) {
+            sb.append("    baseline line: ").append(Baseline.entry(v)).append('\n');
+        }
         for (int i = 0; i < v.invocations().size(); i++) {
             sb.append("    call ").append(i + 1).append(": ").append(v.invocations().get(i).stack().stream()
                     .map(Frame::toString).collect(Collectors.joining(" > "))).append('\n');

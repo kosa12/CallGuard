@@ -1,0 +1,44 @@
+name: Release
+
+# Pushing a tag such as v0.3.0 creates the GitHub release. Publishing to Maven Central stays manual.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changelog needs the history and the earlier tags
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - run: mvn -B verify
+
+      - name: List the commits since the previous tag
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          {
+            echo "## Changelog"
+            echo
+            git log --pretty='- %H %s' "${previous:+$previous..}$GITHUB_REF_NAME"
+          } > changelog.md
+
+      # fails if the tag does not match the version in the POMs, because the jars will not exist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file changelog.md \
+            "callguard-core/target/callguard-core-$version.jar" \
+            "callguard-spring-boot-starter/target/callguard-spring-boot-starter-$version.jar"

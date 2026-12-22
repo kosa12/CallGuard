@@ -21,6 +21,7 @@ public class CallGuardProperties {
     private final Http http = new Http();
     private final Exclude exclude = new Exclude();
     private final Reporting reporting = new Reporting();
+    private final BaselineFile baseline = new BaselineFile();
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -33,6 +34,19 @@ public class CallGuardProperties {
     public Http getHttp() { return http; }
     public Exclude getExclude() { return exclude; }
     public Reporting getReporting() { return reporting; }
+    public BaselineFile getBaseline() { return baseline; }
+
+    public static class BaselineFile {
+        /** File listing accepted findings, which are reported but do not fail tests. No baseline unless set. */
+        private String file;
+        /** Add this run's findings to the file and fail nothing. */
+        private boolean update;
+
+        public String getFile() { return file; }
+        public void setFile(String file) { this.file = file; }
+        public boolean isUpdate() { return update; }
+        public void setUpdate(boolean update) { this.update = update; }
+    }
 
     public static class Http {
         /** Whether outgoing HTTP calls are checked. */

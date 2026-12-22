@@ -30,5 +30,12 @@ class ReportCollectorTest {
         ReportCollector collector = new ReportCollector();
         collector.report(violation(null).flow(), Collections.nCopies(10_001, violation(null)));
         assertThat(collector.violations()).hasSize(10_000);
+
+        var flow = violation(null).flow();
+        collector.report(flow, java.util.stream.IntStream.range(0, 10_001)
+                .mapToObj(i -> new io.github.kosa12.callguard.core.model.Violation("R", "t", flow, "finding-" + (char) ('a' + i % 26)
+                        + i, java.util.List.of(), 0, 0, io.github.kosa12.callguard.core.model.Violation.Confidence.LOW, "r"))
+                .toList());
+        assertThat(collector.distinctFindings()).hasSize(10_000);
     }
 }

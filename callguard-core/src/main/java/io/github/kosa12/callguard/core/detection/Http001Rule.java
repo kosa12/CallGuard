@@ -54,7 +54,7 @@ public final class Http001Rule implements DetectionRule {
                 });
             } else if (methods.contains(method) && excludes.stream().noneMatch(p -> p.matcher(inv.path()).matches())
                     && !(ignoreFailed && inv.failed())) {
-                groups.computeIfAbsent(inv.fingerprint(), k -> new ArrayList<>()).add(inv);
+                groups.computeIfAbsent(inv.fingerprint(), _ -> new ArrayList<>()).add(inv);
             }
         }
         groups.values().forEach(g -> flush(flow, g, out));

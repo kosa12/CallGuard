@@ -57,6 +57,32 @@ class CallGuardAutoConfigurationTest {
         assertThat(p.getReporting().getOutputDirectory()).isEqualTo("out");
     }
 
+    private static void withReportCollector(java.util.function.Consumer<io.github.kosa12.callguard.spring.report.ReportCollector> check,
+                                            String... properties) {
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(CallGuardAutoConfiguration.class))
+                .withPropertyValues("callguard.http.instrument-clients=false", "callguard.reporting.json=false")
+                .withPropertyValues(properties)
+                .run(context -> check.accept(context.getBean(io.github.kosa12.callguard.spring.report.ReportCollector.class)));
+    }
+
+    @Test
+    void theBaselineIsOptInAndAMissingFileAcceptsNothing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var call = new io.github.kosa12.callguard.core.model.Invocation("i", "f", "GET", "http", "svc", 80, "/a", "", "fp", 200, 1,
+                java.time.Instant.EPOCH, java.util.List.of(), null);
+        var finding = new io.github.kosa12.callguard.core.model.Violation("HTTP001", "t",
+                new io.github.kosa12.callguard.core.model.FlowSnapshot("f", "GET /x", null, java.util.List.of(call), 0), "r",
+                java.util.List.of(call, call), 1, 1, io.github.kosa12.callguard.core.model.Violation.Confidence.HIGH, "r");
+        var file = dir.resolve("baseline.txt");
+        java.nio.file.Files.writeString(file, "HTTP001 | GET /x | GET http://svc/a\n");
+
+        withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse());
+        withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.file= ");
+        withReportCollector(c -> assertThat(c.isAccepted(finding)).isTrue(), "callguard.baseline.file=" + file);
+        withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.file=" + dir.resolve("typo"));
+        // nothing to write to: warned about, not fatal
+        withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.update=true");
+    }
+
     @Test
     void explicitPackagesAndSilencedReportingAreHonoured() {
         new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(CallGuardAutoConfiguration.class))

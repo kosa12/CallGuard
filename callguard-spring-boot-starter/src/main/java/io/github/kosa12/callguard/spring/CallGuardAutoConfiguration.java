@@ -7,6 +7,7 @@ import io.github.kosa12.callguard.spring.test.CurrentTest;
 import io.github.kosa12.callguard.spring.web.CallGuardFilter;
 import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
 import io.github.kosa12.callguard.spring.web.HttpCallRecorder;
+import io.github.kosa12.callguard.core.report.Baseline;
 import io.github.kosa12.callguard.core.report.ConsoleReporter;
 import io.github.kosa12.callguard.core.fingerprint.DefaultFingerprintStrategy;
 import io.github.kosa12.callguard.core.detection.DetectionEngine;
@@ -19,6 +20,8 @@ import io.github.kosa12.callguard.core.context.ThreadLocalContextProvider;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.logging.LogFactory;
+import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,6 +45,20 @@ import org.springframework.web.client.RestClient;
 @EnableConfigurationProperties(CallGuardProperties.class)
 @ConditionalOnExpression("${callguard.enabled:true} and ${callguard.http.enabled:true} and '${callguard.mode:WARN}' != 'OFF'")
 public class CallGuardAutoConfiguration {
+
+    private static final Log log = LogFactory.getLog(CallGuardAutoConfiguration.class);
+
+    private static Baseline readBaseline(CallGuardProperties.BaselineFile settings) {
+        var file = java.nio.file.Path.of(settings.getFile());
+        try {
+            return Baseline.of(java.nio.file.Files.readAllLines(file));
+        } catch (java.io.IOException e) {
+            if (!settings.isUpdate()) { // when updating, a missing file is simply about to be created
+                log.warn("CallGuard cannot read the baseline " + file.toAbsolutePath() + "; no finding is accepted", e);
+            }
+            return Baseline.of(List.of());
+        }
+    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -74,7 +91,16 @@ public class CallGuardAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     ReportCollector callGuardReportCollector(CallGuardProperties p) {
-        ReportCollector collector = new ReportCollector();
+        var baseline = p.getBaseline();
+        boolean configured = baseline.getFile() != null && !baseline.getFile().isBlank();
+        ReportCollector collector = new ReportCollector(configured ? readBaseline(baseline) : Baseline.of(List.of()));
+        if (baseline.isUpdate()) {
+            if (configured) {
+                RunReport.updateBaseline(collector, java.nio.file.Path.of(baseline.getFile()));
+            } else {
+                log.warn("callguard.baseline.update is set but callguard.baseline.file is not; no baseline is written");
+            }
+        }
         var reporting = p.getReporting();
         RunReport.register(collector, reporting.isJson() ? java.nio.file.Path.of(reporting.getOutputDirectory()) : null,
                 reporting.isConsole());
