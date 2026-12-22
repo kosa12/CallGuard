@@ -1,6 +1,6 @@
 package io.github.kosa12.callguard.spring;
 
-import io.github.kosa12.callguard.core.Violation;
+import io.github.kosa12.callguard.core.model.Violation;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;

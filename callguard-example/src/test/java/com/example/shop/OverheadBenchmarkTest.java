@@ -1,10 +1,10 @@
 package com.example.shop;
 
-import io.github.kosa12.callguard.core.DefaultFingerprintStrategy;
-import io.github.kosa12.callguard.core.FlowRecorder;
-import io.github.kosa12.callguard.core.StackCapture;
-import io.github.kosa12.callguard.core.ThreadLocalContextProvider;
-import io.github.kosa12.callguard.spring.CallGuardInterceptor;
+import io.github.kosa12.callguard.core.fingerprint.DefaultFingerprintStrategy;
+import io.github.kosa12.callguard.core.record.FlowRecorder;
+import io.github.kosa12.callguard.core.record.StackCapture;
+import io.github.kosa12.callguard.core.context.ThreadLocalContextProvider;
+import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;

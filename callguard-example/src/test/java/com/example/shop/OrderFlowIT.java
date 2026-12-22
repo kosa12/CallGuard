@@ -3,8 +3,8 @@ package com.example.shop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import io.github.kosa12.callguard.core.Violation;
-import io.github.kosa12.callguard.spring.RunReport;
+import io.github.kosa12.callguard.core.model.Violation;
+import io.github.kosa12.callguard.spring.report.RunReport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;

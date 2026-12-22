@@ -1,2 +1,2 @@
 org.springframework.test.context.TestExecutionListener=\
-  io.github.kosa12.callguard.spring.CallGuardTestListener
+  io.github.kosa12.callguard.spring.test.CallGuardTestListener
