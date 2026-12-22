@@ -42,7 +42,7 @@ Confidence: HIGH
 
 ### 1. Add the dependency
 
-CallGuard is not on Maven Central yet. Clone this repository, run `mvn install` in it, then add to your application:
+CallGuard is on Maven Central. Add it to your application:
 
 ```xml
 <dependency>
