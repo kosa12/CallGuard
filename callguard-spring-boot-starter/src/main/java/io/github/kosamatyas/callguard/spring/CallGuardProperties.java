@@ -1,0 +1,92 @@
+package io.github.kosamatyas.callguard.spring;
+
+import io.github.kosamatyas.callguard.core.Violation;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("callguard")
+public class CallGuardProperties {
+
+    public enum Mode { OFF, WARN, FAIL }
+
+    /** Set to false to switch CallGuard off completely. */
+    private boolean enabled = true;
+    /** OFF disables instrumentation, WARN reports findings, FAIL also fails the test that caused them. */
+    private Mode mode = Mode.WARN;
+    /** In FAIL mode, the lowest confidence that fails a test. LOW fails on everything reported. */
+    private Violation.Confidence failOnConfidence = Violation.Confidence.LOW;
+    /** Application packages shown in call paths. Defaults to the @SpringBootApplication package. */
+    private List<String> basePackages = new ArrayList<>();
+    private final Http http = new Http();
+    private final Exclude exclude = new Exclude();
+    private final Reporting reporting = new Reporting();
+
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public Mode getMode() { return mode; }
+    public void setMode(Mode mode) { this.mode = mode; }
+    public Violation.Confidence getFailOnConfidence() { return failOnConfidence; }
+    public void setFailOnConfidence(Violation.Confidence v) { this.failOnConfidence = v; }
+    public List<String> getBasePackages() { return basePackages; }
+    public void setBasePackages(List<String> basePackages) { this.basePackages = basePackages; }
+    public Http getHttp() { return http; }
+    public Exclude getExclude() { return exclude; }
+    public Reporting getReporting() { return reporting; }
+
+    public static class Http {
+        /** Whether outgoing HTTP calls are checked. */
+        private boolean enabled = true;
+        /** HTTP methods checked for repeated equivalent requests. */
+        private List<String> methods = new ArrayList<>(List.of("GET", "HEAD"));
+        /** How many equivalent requests one business flow may make before it is reported. */
+        private int maxOccurrences = 1;
+        /** Whether failed requests are left out of the count, so that retries are not reported. */
+        private boolean ignoreFailedRequests = true;
+        /** Extra headers that make two requests different, on top of auth, tenant and Accept headers. */
+        private List<String> fingerprintHeaders = new ArrayList<>();
+        /** Query parameters that do not make two requests different, such as cache busters. */
+        private List<String> ignoredQueryParams = new ArrayList<>();
+        /** Most calls recorded per business flow; bounds memory. */
+        private int maxInvocationsPerFlow = 1000;
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public List<String> getMethods() { return methods; }
+        public void setMethods(List<String> methods) { this.methods = methods; }
+        public int getMaxOccurrences() { return maxOccurrences; }
+        public void setMaxOccurrences(int maxOccurrences) { this.maxOccurrences = maxOccurrences; }
+        public boolean isIgnoreFailedRequests() { return ignoreFailedRequests; }
+        public void setIgnoreFailedRequests(boolean v) { this.ignoreFailedRequests = v; }
+        public List<String> getFingerprintHeaders() { return fingerprintHeaders; }
+        public void setFingerprintHeaders(List<String> v) { this.fingerprintHeaders = v; }
+        public List<String> getIgnoredQueryParams() { return ignoredQueryParams; }
+        public void setIgnoredQueryParams(List<String> v) { this.ignoredQueryParams = v; }
+        public int getMaxInvocationsPerFlow() { return maxInvocationsPerFlow; }
+        public void setMaxInvocationsPerFlow(int v) { this.maxInvocationsPerFlow = v; }
+    }
+
+    public static class Exclude {
+        /** Ant-style downstream paths that are never reported. Setting this replaces the defaults. */
+        private List<String> paths = new ArrayList<>(List.of("/actuator/**", "/oauth/token", "/health"));
+
+        public List<String> getPaths() { return paths; }
+        public void setPaths(List<String> paths) { this.paths = paths; }
+    }
+
+    public static class Reporting {
+        /** Whether findings and the end-of-run summary are printed. */
+        private boolean console = true;
+        /** Whether report.json is written when the test JVM exits. */
+        private boolean json = true;
+        /** Directory for report.json, relative to the working directory of the tests. */
+        private String outputDirectory = "target/callguard";
+
+        public boolean isConsole() { return console; }
+        public void setConsole(boolean console) { this.console = console; }
+        public boolean isJson() { return json; }
+        public void setJson(boolean json) { this.json = json; }
+        public String getOutputDirectory() { return outputDirectory; }
+        public void setOutputDirectory(String outputDirectory) { this.outputDirectory = outputDirectory; }
+    }
+}

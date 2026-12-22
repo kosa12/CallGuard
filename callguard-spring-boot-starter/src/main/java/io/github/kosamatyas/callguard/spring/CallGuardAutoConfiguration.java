@@ -1,0 +1,129 @@
+package io.github.kosamatyas.callguard.spring;
+
+import io.github.kosamatyas.callguard.core.ConsoleReporter;
+import io.github.kosamatyas.callguard.core.DefaultFingerprintStrategy;
+import io.github.kosamatyas.callguard.core.DetectionEngine;
+import io.github.kosamatyas.callguard.core.FingerprintStrategy;
+import io.github.kosamatyas.callguard.core.FlowRecorder;
+import io.github.kosamatyas.callguard.core.Http001Rule;
+import io.github.kosamatyas.callguard.core.Reporter;
+import io.github.kosamatyas.callguard.core.StackCapture;
+import io.github.kosamatyas.callguard.core.ThreadLocalContextProvider;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.restclient.RestClientCustomizer;
+import org.springframework.boot.restclient.RestTemplateCustomizer;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.ClientHttpRequestInterceptor;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestTemplate;
+
+@AutoConfiguration
+@EnableConfigurationProperties(CallGuardProperties.class)
+@ConditionalOnExpression("${callguard.enabled:true} and ${callguard.http.enabled:true} and '${callguard.mode:WARN}' != 'OFF'")
+public class CallGuardAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    FlowRecorder callGuardFlowRecorder(CallGuardProperties p) {
+        return new FlowRecorder(p.getHttp().getMaxInvocationsPerFlow());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ThreadLocalContextProvider callGuardContextProvider() {
+        return new ThreadLocalContextProvider();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    FingerprintStrategy callGuardFingerprintStrategy(CallGuardProperties p) {
+        Set<String> headers = new HashSet<>(DefaultFingerprintStrategy.DEFAULT_HEADERS);
+        headers.addAll(p.getHttp().getFingerprintHeaders());
+        return new DefaultFingerprintStrategy(headers, Set.copyOf(p.getHttp().getIgnoredQueryParams()));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    StackCapture callGuardStackCapture(CallGuardProperties p, BeanFactory beanFactory) {
+        List<String> packages = !p.getBasePackages().isEmpty() ? p.getBasePackages()
+                : AutoConfigurationPackages.has(beanFactory) ? AutoConfigurationPackages.get(beanFactory) : List.of();
+        return new StackCapture(packages);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ReportCollector callGuardReportCollector(CallGuardProperties p) {
+        ReportCollector collector = new ReportCollector();
+        var reporting = p.getReporting();
+        RunReport.register(collector, reporting.isJson() ? java.nio.file.Path.of(reporting.getOutputDirectory()) : null,
+                reporting.isConsole());
+        return collector;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    DetectionEngine callGuardDetectionEngine(CallGuardProperties p) {
+        var h = p.getHttp();
+        return new DetectionEngine(List.of(new Http001Rule(Set.copyOf(h.getMethods()), h.getMaxOccurrences(),
+                h.isIgnoreFailedRequests(), p.getExclude().getPaths())));
+    }
+
+    @Bean
+    CallGuardInterceptor callGuardInterceptor(ThreadLocalContextProvider ctx, FlowRecorder recorder, FingerprintStrategy fp, StackCapture stacks) {
+        return new CallGuardInterceptor(ctx, recorder, fp, stacks);
+    }
+
+    // Only clients built from Spring's builders are instrumented; `new RestTemplate()` / `RestClient.create()` are not.
+    // Nested and conditional by name: an application without spring-boot-restclient must still start.
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.restclient.RestClientCustomizer")
+    static class ClientConfiguration {
+
+        @Bean
+        RestTemplateCustomizer callGuardRestTemplateCustomizer(CallGuardInterceptor i) {
+            return (RestTemplate rt) -> addOnce(rt.getInterceptors(), i);
+        }
+
+        @Bean
+        RestClientCustomizer callGuardRestClientCustomizer(CallGuardInterceptor i) {
+            return (RestClient.Builder b) -> b.requestInterceptors(list -> addOnce(list, i));
+        }
+
+        private static void addOnce(List<ClientHttpRequestInterceptor> list, CallGuardInterceptor i) {
+            if (list.stream().noneMatch(x -> x instanceof CallGuardInterceptor)) {
+                list.add(i);
+            }
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnClass(name = "jakarta.servlet.Filter")
+    static class ServletConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        Reporter callGuardConsoleReporter(CallGuardProperties p) {
+            return p.getReporting().isConsole() ? new ConsoleReporter(System.out::println) : (flow, violations) -> { };
+        }
+
+        @Bean
+        CallGuardFilter callGuardFilter(FlowRecorder recorder, ThreadLocalContextProvider ctx, DetectionEngine engine,
+                                        List<Reporter> reporters, ApplicationContext context) {
+            return new CallGuardFilter(recorder, ctx, engine, reporters,
+                    request -> CurrentTest.resolve(request.getHeader(CurrentTest.HEADER), context)); // includes ReportCollector, which is a Reporter bean
+        }
+    }
+}

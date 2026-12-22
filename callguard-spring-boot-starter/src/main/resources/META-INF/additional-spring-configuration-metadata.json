@@ -1,0 +1,6 @@
+{
+  "properties": [
+    { "name": "callguard.http.methods", "defaultValue": ["GET", "HEAD"] },
+    { "name": "callguard.exclude.paths", "defaultValue": ["/actuator/**", "/oauth/token", "/health"] }
+  ]
+}
