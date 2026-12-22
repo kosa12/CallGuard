@@ -32,7 +32,7 @@ Confidence: HIGH
 
 ## Requirements
 
-Java 21+, Spring Boot 4.2 (tested), a servlet web application.
+Java 25+, Spring Boot 4.2 (tested), a servlet web application.
 
 ## Install
 
