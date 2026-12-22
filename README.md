@@ -48,7 +48,7 @@ CallGuard is not on Maven Central yet. Clone this repository, run `mvn install` 
 <dependency>
     <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>test</scope>
 </dependency>
 ```
