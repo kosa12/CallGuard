@@ -57,8 +57,8 @@ public final class RunReport {
         }
         if (calls == 0) {
             return "WARNING " + line + " No outgoing calls were seen, so nothing was checked. If the application does make "
-                    + "HTTP calls: only clients built from RestClient.Builder or RestTemplateBuilder, "
-                    + "called on the request thread, are watched.";
+                    + "HTTP calls: only RestClient and RestTemplate instances that come from "
+                    + "Spring (a builder or a bean), called on the request thread, are watched.";
         }
         return line;
     }

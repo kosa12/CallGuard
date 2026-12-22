@@ -57,11 +57,15 @@ public final class DefaultFingerprintStrategy implements FingerprintStrategy {
         return in.stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
-    static String sha256(byte[] bytes) {
+    private static String sha256(byte[] bytes) {
+        return hash("SHA-256", bytes);
+    }
+
+    static String hash(String algorithm, byte[] bytes) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(bytes));
         } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e); // SHA-256 is mandatory on every JVM
+            throw new IllegalStateException(e); // cannot happen for SHA-256: every JVM has it
         }
     }
 }

@@ -79,4 +79,43 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- one report over core and starter, including what the example's tests exercise -->
+        <profile>
+            <id>coverage</id>
+            <!-- JaCoCo only reports on non-test-scoped modules; test-scoped ones merely contribute data -->
+            <dependencies>
+                <dependency>
+                    <groupId>io.github.kosa12</groupId>
+                    <artifactId>callguard-core</artifactId>
+                    <scope>provided</scope>
+                </dependency>
+                <dependency>
+                    <groupId>io.github.kosa12</groupId>
+                    <artifactId>callguard-spring-boot-starter</artifactId>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>0.8.16</version>
+                        <executions>
+                            <execution>
+                                <id>aggregate</id>
+                                <phase>verify</phase>
+                                <goals><goal>report-aggregate</goal></goals>
+                                <configuration>
+                                    <excludes><exclude>com/example/**</exclude></excludes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

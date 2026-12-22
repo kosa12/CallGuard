@@ -1,0 +1,34 @@
+package io.github.kosa12.callguard.spring.report;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import java.util.Collections;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import io.github.kosa12.callguard.core.model.FlowSnapshot;
+import io.github.kosa12.callguard.core.model.Violation;
+
+class ReportCollectorTest {
+
+    private static Violation violation(String testName) {
+        return new Violation("HTTP001", "t", new FlowSnapshot("f", "GET /", testName, List.of(), 0), "r", List.of(), 1, 1,
+                Violation.Confidence.HIGH, "r");
+    }
+
+    @Test
+    void eachViolationIsClaimedOnceByItsOwnTest() {
+        ReportCollector collector = new ReportCollector();
+        collector.report(violation(null).flow(), List.of(violation("T.a"), violation(null)));
+
+        assertThat(collector.claim("T.b", false)).isEmpty();
+        assertThat(collector.claim("T.a", false)).hasSize(1);
+        assertThat(collector.claim("T.a", true)).hasSize(1);
+        assertThat(collector.claim("T.a", true)).isEmpty();
+    }
+
+    @Test
+    void memoryIsBounded() {
+        ReportCollector collector = new ReportCollector();
+        collector.report(violation(null).flow(), Collections.nCopies(10_001, violation(null)));
+        assertThat(collector.violations()).hasSize(10_000);
+    }
+}

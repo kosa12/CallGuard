@@ -15,18 +15,18 @@ Request: GET http://customer-service/customers/42
 Occurrences: 2
 
 First invocation (62ms):
-  OrderController.createOrder(OrderController.java:18)
-  OrderService.createOrder(OrderService.java:21)
-  CustomerClient.getCustomer(CustomerClient.java:18)
+  OrderController.createOrder(OrderController.java:19)
+  OrderService.createOrder(OrderService.java:25)
+  CustomerClient.getCustomer(CustomerClient.java:19)
 
 Second invocation (3ms):
   ...
-  OrderService.createOrder(OrderService.java:23)
-  PricingService.calculate(PricingService.java:15)
-  DiscountService.getDiscountPercent(DiscountService.java:16)
-  CustomerClient.getCustomer(CustomerClient.java:18)
+  OrderService.createOrder(OrderService.java:27)
+  PricingService.calculate(PricingService.java:16)
+  DiscountService.getDiscountPercent(DiscountService.java:17)
+  CustomerClient.getCustomer(CustomerClient.java:19)
 
-Paths diverge in OrderService.createOrder (line 21 vs 23)
+Paths diverge in OrderService.createOrder (line 25 vs 27)
 Confidence: HIGH
 ```
 
@@ -55,16 +55,30 @@ The run ends with a summary such as `CallGuard: 15 business flow(s), 29 outgoing
 into a warning when no requests or no outgoing calls were seen, because that means nothing was checked. It cannot tell
 when only *some* of your clients are unwatched. Your IDE completes and documents the `callguard.*` properties.
 
-| Client | Watched |
+## What CallGuard watches
+
+CallGuard records **outgoing HTTP calls made while your application handles an incoming request**, on the thread
+handling that request. It watches a client if Spring gave it to you:
+
+| How the client is made | Watched |
 |---|---|
 | `RestClient` from the injected `RestClient.Builder` | Yes |
-| HTTP interfaces (`@HttpExchange` with `@ImportHttpServices`) over `RestClient` | Yes |
-| `RestTemplate` from `RestTemplateBuilder` (deprecated by Spring 7.1) | Yes |
-| `WebClient`, Feign, hand-built clients | No |
+| `RestTemplate` from the injected `RestTemplateBuilder` | Yes |
+| HTTP interface (`@HttpExchange` with `@ImportHttpServices`) over `RestClient` | Yes |
+| `@Bean` returning `new RestTemplate()` or `RestClient.create()` | Yes |
+| `new RestTemplate()` or `RestClient.create()` in a field or method | **No** |
+| JDK `HttpClient`, Apache HttpClient used directly, OkHttp | **No** |
+| `WebClient`, Feign | **No** |
 
-Your application needs `spring-boot-restclient` for any of these to be watched.
+Apache HttpClient 5 *underneath* `RestClient` or `RestTemplate` is fine. The first three rows need
+`spring-boot-restclient` in your application.
 
-## Configuration
+Also not recorded: calls on other threads (`@Async`, executors, `CompletableFuture`, parallel streams), calls outside an
+incoming request (scheduled jobs, startup code, the test's own calls), and retries made inside the HTTP client itself.
+
+RestTemplate is deprecated by Spring 7.1; prefer `RestClient` in new code.
+
+
 
 | Property (`callguard.*`) | Default | Meaning |
 |---|---|---|
@@ -107,10 +121,8 @@ empty, and in FAIL mode the last of the overlapping tests fails, saying the find
 
 ## Limitations
 
-- `new RestTemplate()`, `RestClient.create()`, Feign, `WebClient` and direct HttpClient use are not seen.
-- Calls on other threads (`@Async`, executors, parallel streams) are not recorded.
+- See [What CallGuard watches](#what-callguard-watches) for the clients and threads it cannot see.
 - Async servlet requests: the flow ends when the first dispatch returns.
-- Retries made inside the HTTP client itself (Apache HttpClient on 503/429) are invisible.
 - Test names and FAIL mode need a Spring test (see Parallel tests below).
 - `report.json` is written at JVM exit; with several Surefire/Failsafe JVMs, the last one to exit wins.
 
@@ -121,7 +133,12 @@ It is a microbenchmark of the interceptor alone. Reproduce with `mvn verify -Dca
 
 ## Building
 
-`mvn verify` builds and tests everything. `callguard-example` is a shop app with a deliberate redundant call.
+`mvn verify` builds and tests everything; `mvn verify -Pcoverage` also writes a coverage report to
+`callguard-example/target/site/jacoco-aggregate/`.
+
+`callguard-example` is a shop app with a deliberate redundant call. To see what CallGuard watches, read
+[`callguard-example/src/main/java/com/example/shop/clients`](callguard-example/src/main/java/com/example/shop/clients):
+one small controller per client style, watched and unwatched, each with a comment. `ClientSupportTest` proves them.
 
 ## License
 

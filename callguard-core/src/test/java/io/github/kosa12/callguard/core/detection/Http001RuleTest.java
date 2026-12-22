@@ -54,6 +54,43 @@ class Http001RuleTest {
     }
 
     @Test
+    void writesElsewhereAndUnwatchedMethodsDoNotBreakOrJoinGroups() {
+        Invocation write = new Invocation("w", "f", "POST", "http", "other", 80, "/x", "", "w", 200, 1, t0.plusMillis(1500),
+                List.of(), null);
+        assertThat(run(call("GET", "/a", 200, 1), call("OPTIONS", "/a", 200, 1), write, call("GET", "/a", 200, 2))).hasSize(1);
+        assertThat(run(call("HEAD", "/h", 200, 1), call("HEAD", "/h", 200, 2))).hasSize(1);
+        assertThat(run(call("OPTIONS", "/o", 200, 1), call("OPTIONS", "/o", 200, 2))).isEmpty();
+    }
+
+    @Test
+    void overlappingCallsAreMediumConfidence() {
+        Invocation a = new Invocation("a", "f", "GET", "http", "h", 80, "/a", "", "fp", 200, 100, t0, List.of(), null);
+        Invocation b = new Invocation("b", "f", "GET", "http", "h", 80, "/a", "", "fp", 200, 100, t0.plusMillis(10), List.of(), null);
+        assertThat(run(a, b)).singleElement().extracting(Violation::confidence).isEqualTo(Violation.Confidence.MEDIUM);
+    }
+
+    @Test
+    void failuresCountWhenConfiguredTo() {
+        Http001Rule strict = new Http001Rule(Set.of("GET"), 1, false, List.of());
+        assertThat(strict.evaluate(new FlowSnapshot("f", "GET /", null,
+                List.of(call("GET", "/a", 500, 1), call("GET", "/a", 500, 2)), 0))).hasSize(1);
+    }
+
+    @Test
+    void globSupportsSingleCharacterAndTrailingStar() {
+        assertThat(Http001Rule.glob("/a?").matcher("/ab").matches()).isTrue();
+        assertThat(Http001Rule.glob("/a?").matcher("/a/").matches()).isFalse();
+        assertThat(Http001Rule.glob("/a*").matcher("/abc").matches()).isTrue();
+        assertThat(Http001Rule.glob("/a*c").matcher("/abbc").matches()).isTrue();
+    }
+
+    @Test
+    void twoCallsFromOneSiteAreStillHighConfidence() {
+        assertThat(run(call("GET", "/a", 200, 1), call("GET", "/a", 200, 1)))
+                .singleElement().extracting(Violation::confidence).isEqualTo(Violation.Confidence.HIGH);
+    }
+
+    @Test
     void globStarDoesNotCrossSlash() {
         assertThat(Http001Rule.glob("/a/*").matcher("/a/b/c").matches()).isFalse();
         assertThat(Http001Rule.glob("/a/**").matcher("/a/b/c").matches()).isTrue();

@@ -110,7 +110,6 @@ public final class JsonReport {
                 sb.repeat("  ", depth).append(']');
             }
             case Number n -> sb.append(n);
-            case Boolean b -> sb.append(b);
             default -> string(o.toString(), sb);
         }
     }

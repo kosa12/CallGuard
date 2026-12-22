@@ -4,6 +4,7 @@ import io.github.kosa12.callguard.core.model.Frame;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /** Captures the application-level call path of the current thread, outermost frame first. */
 public final class StackCapture {
@@ -21,7 +22,7 @@ public final class StackCapture {
     public List<Frame> capture() {
         List<Frame> frames = StackWalker.getInstance().walk(s -> s
                 .filter(f -> keep(f.getClassName()))
-                .map(f -> new Frame(f.getClassName(), f.getMethodName(), f.getFileName() == null ? "?" : f.getFileName(), f.getLineNumber()))
+                .map(f -> new Frame(f.getClassName(), f.getMethodName(), Objects.requireNonNullElse(f.getFileName(), "?"), f.getLineNumber()))
                 .toList());
         List<Frame> out = new ArrayList<>(frames);
         Collections.reverse(out);

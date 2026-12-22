@@ -34,6 +34,20 @@ class JsonReportTest {
     }
 
     @Test
+    void escapesEverythingJsonRequires() {
+        Violation v = violation("GET /\\ \n \r \t \u0001", "T", "GET http://h/x");
+        assertThat(JsonReport.render(1, 2, List.of(v))).contains("GET /\\\\ \\n \\r \\t \\u0001");
+    }
+
+    @Test
+    void findingsThatTieAreOrderedByRequest() {
+        Violation first = violation("GET /x", "T", "GET http://h/a");
+        Violation second = violation("GET /x", "T", "GET http://h/b");
+        String json = JsonReport.render(1, 4, List.of(second, first, first));
+        assertThat(json.indexOf("http://h/a")).isLessThan(json.indexOf("http://h/b"));
+    }
+
+    @Test
     void emptyRunIsValid() {
         assertThat(JsonReport.render(0, 0, List.of())).contains("\"violations\": []", "\"violationsByRule\": {}");
     }

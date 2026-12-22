@@ -17,7 +17,10 @@ import io.github.kosa12.callguard.core.context.ThreadLocalContextProvider;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -114,10 +117,60 @@ public class CallGuardAutoConfiguration {
         }
     }
 
-    private static void addOnce(List<ClientHttpRequestInterceptor> list, CallGuardInterceptor i) {
-        if (list.stream().noneMatch(x -> x instanceof CallGuardInterceptor)) {
-            list.add(i);
+    // Clients declared as beans without a builder (`new RestTemplate()`, `RestClient.create()`) are instrumented here.
+    // Static and lazy, so registering the post-processor does not create other beans early.
+    @SuppressWarnings("removal")
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.web.client.RestTemplate")
+    static class RestTemplateBeanConfiguration {
+
+        @Bean
+        static BeanPostProcessor callGuardRestTemplateBeans(ObjectProvider<CallGuardInterceptor> interceptor) {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String name) {
+                    if (bean instanceof org.springframework.web.client.RestTemplate template) {
+                        addOnce(template.getInterceptors(), interceptor.getObject());
+                    }
+                    return bean;
+                }
+            };
         }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.web.client.RestClient")
+    static class RestClientBeanConfiguration {
+
+        @Bean
+        static BeanPostProcessor callGuardRestClientBeans(ObjectProvider<CallGuardInterceptor> interceptor) {
+            return new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String name) {
+                    return bean instanceof RestClient client ? instrument(client, name, interceptor.getObject()) : bean;
+                }
+            };
+        }
+
+        /** A RestClient is immutable, so an uninstrumented one is replaced by a copy that keeps its configuration. */
+        private static RestClient instrument(RestClient client, String name, CallGuardInterceptor interceptor) {
+            try {
+                boolean[] added = new boolean[1];
+                RestClient.Builder copy = client.mutate().requestInterceptors(list -> added[0] = addOnce(list, interceptor));
+                return added[0] ? copy.build() : client;
+            } catch (RuntimeException e) {
+                LogFactory.getLog(CallGuardAutoConfiguration.class)
+                        .warn("CallGuard cannot watch the RestClient bean '" + name + "'; it is left unchanged", e);
+                return client;
+            }
+        }
+    }
+
+    private static boolean addOnce(List<ClientHttpRequestInterceptor> list, CallGuardInterceptor i) {
+        if (list.stream().anyMatch(x -> x instanceof CallGuardInterceptor)) {
+            return false;
+        }
+        return list.add(i);
     }
 
     @Configuration(proxyBeanMethods = false)
