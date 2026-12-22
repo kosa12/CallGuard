@@ -42,9 +42,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.apache.httpcomponents</groupId>
+            <artifactId>httpclient</artifactId>
+        </dependency>
+        <!-- used directly by ApacheHttpClientDemo -->
+        <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.platform</groupId>
@@ -109,7 +113,13 @@
                                 <phase>verify</phase>
                                 <goals><goal>report-aggregate</goal></goals>
                                 <configuration>
-                                    <excludes><exclude>com/example/**</exclude></excludes>
+                                    <excludes>
+                                        <exclude>com/example/**</exclude>
+                                        <!-- run, but invisibly to JaCoCo: one lives on the bootstrap class path, the
+                                             other is copied into the HTTP clients and never called itself -->
+                                        <exclude>io/github/kosa12/callguard/hook/**</exclude>
+                                        <exclude>io/github/kosa12/callguard/spring/agent/HttpAdvice.class</exclude>
+                                    </excludes>
                                 </configuration>
                             </execution>
                         </executions>

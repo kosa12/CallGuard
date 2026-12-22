@@ -3,9 +3,11 @@ package com.example.shop.clients;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.example.shop.support.Downstream;
 import com.example.shop.support.ShopTestSupport;
+import io.github.kosa12.callguard.core.model.Invocation;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,17 +17,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 class ClientSupportTest extends ShopTestSupport {
 
     @ParameterizedTest
-    @ValueSource(strings = {"rest-client", "rest-template", "http-interface", "bean/rest-client", "bean/rest-template"})
-    void watchedClientsAreReported(String client) {
+    @ValueSource(strings = {"rest-client", "rest-template", "http-interface", "bean/rest-client", "bean/rest-template",
+            "hand-made/rest-client-field", "hand-made/rest-client-create", "hand-made/rest-client-builder",
+            "hand-made/new-rest-template", "apache/full-url", "apache4/full-url", "apache4/host-and-path", "apache/host-and-path", "jdk/send", "jdk/send-async"})
+    void watchedClientsAreReportedExactlyOnce(String client) {
         call("/demo/" + client);
         awaitFlows(1);
 
-        assertThat(collector.calls()).isEqualTo(2);
-        assertThat(collector.violations()).hasSize(1);
+        // two calls, not more: a client running on top of another must not be recorded twice
+        await().untilAsserted(() -> assertThat(collector.calls()).isEqualTo(2));
+        assertThat(collector.violations()).singleElement().satisfies(v -> {
+            assertThat(v.invocations()).extracting(Invocation::status).containsExactly(200, 200);
+            assertThat(v.invocations().getFirst().path()).isEqualTo("/customers/42");
+            assertThat(v.invocations().getFirst().stack()).anyMatch(f -> f.className().startsWith("com.example.shop.clients"));
+        });
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"rest-client-create", "new-rest-template", "jdk-http-client", "other-thread"})
+    @ValueSource(strings = {"other-thread", "url-connection"})
     void unwatchedClientsAreInvisible(String client) {
         call("/demo/unwatched/" + client);
         awaitFlows(1);

@@ -25,6 +25,7 @@ class CallGuardAutoConfigurationTest {
         source.put("callguard.base-packages", "a.b");
         source.put("callguard.http.enabled", "false");
         source.put("callguard.http.methods", "GET");
+        source.put("callguard.http.instrument-clients", "false");
         source.put("callguard.http.max-occurrences", "3");
         source.put("callguard.http.ignore-failed-requests", "false");
         source.put("callguard.http.fingerprint-headers", "X-A");
@@ -44,6 +45,7 @@ class CallGuardAutoConfigurationTest {
         assertThat(p.getBasePackages()).containsExactly("a.b");
         assertThat(p.getHttp().isEnabled()).isFalse();
         assertThat(p.getHttp().getMethods()).containsExactly("GET");
+        assertThat(p.getHttp().isInstrumentClients()).isFalse();
         assertThat(p.getHttp().getMaxOccurrences()).isEqualTo(3);
         assertThat(p.getHttp().isIgnoreFailedRequests()).isFalse();
         assertThat(p.getHttp().getFingerprintHeaders()).containsExactly("X-A");

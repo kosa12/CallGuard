@@ -37,6 +37,8 @@ public class CallGuardProperties {
     public static class Http {
         /** Whether outgoing HTTP calls are checked. */
         private boolean enabled = true;
+        /** Also watch hand-made, Apache and JDK HTTP clients, using a Java agent attached when the tests start. */
+        private boolean instrumentClients = true;
         /** HTTP methods checked for repeated equivalent requests. */
         private List<String> methods = new ArrayList<>(List.of("GET", "HEAD"));
         /** How many equivalent requests one business flow may make before it is reported. */
@@ -52,6 +54,8 @@ public class CallGuardProperties {
 
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public boolean isInstrumentClients() { return instrumentClients; }
+        public void setInstrumentClients(boolean v) { this.instrumentClients = v; }
         public List<String> getMethods() { return methods; }
         public void setMethods(List<String> methods) { this.methods = methods; }
         public int getMaxOccurrences() { return maxOccurrences; }

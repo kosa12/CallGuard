@@ -1,8 +1,8 @@
 # CallGuard
 
-Finds redundant downstream HTTP calls in Spring Boot business logic while your existing integration tests run.
-No production code changes, no test changes, no collector or database. It only observes: calls are never cached,
-suppressed or altered.
+Finds redundant downstream HTTP calls in your Spring Boot business logic while your existing integration tests run.
+You add one test dependency. No production code changes, no test changes, no collector or database. CallGuard only
+observes: your calls are never cached, suppressed or altered.
 
 ```
 CallGuard - HTTP001
@@ -32,12 +32,17 @@ Confidence: HIGH
 
 ## Requirements
 
-Java 25+, Spring Boot 4.0, 4.1 or 4.2 (tested), and a servlet web application. Spring Boot 3 is not supported: the
-application starts, but no outgoing calls are watched.
+- Java 25 or newer
+- Spring Boot 4.0, 4.1 or 4.2 (3.5 and older are not supported)
+- A servlet web application
+- Integration tests that start the Spring context and send requests to your application (`@SpringBootTest` with a real
+  port or MockMvc)
 
-## Install
+## Getting started
 
-Not on Maven Central yet. Run `mvn install` here, then add to your application:
+### 1. Add the dependency
+
+CallGuard is not on Maven Central yet. Clone this repository, run `mvn install` in it, then add to your application:
 
 ```xml
 <dependency>
@@ -48,97 +53,156 @@ Not on Maven Central yet. Run `mvn install` here, then add to your application:
 </dependency>
 ```
 
-Run `mvn verify`. Findings print to the console and are written to `target/callguard/report.json`. In FAIL mode the
-failure message lists each call's path.
+### 2. Run your tests
 
-The run ends with a summary such as `CallGuard: 15 business flow(s), 29 outgoing HTTP call(s), 8 finding(s).` It turns
-into a warning when no requests or no outgoing calls were seen, because that means nothing was checked. It cannot tell
-when only *some* of your clients are unwatched. Your IDE completes and documents the `callguard.*` properties.
+```
+mvn verify
+```
 
-## What CallGuard watches
+Findings are printed to the console and written to `target/callguard/report.json`. The run ends with a summary:
 
-CallGuard records **outgoing HTTP calls made while your application handles an incoming request**, on the thread
-handling that request. It watches a client if Spring gave it to you:
+```
+CallGuard: 15 business flow(s), 29 outgoing HTTP call(s), 8 finding(s).
+```
 
-| How the client is made | Watched |
-|---|---|
-| `RestClient` from the injected `RestClient.Builder` | Yes |
-| `RestTemplate` from the injected `RestTemplateBuilder` | Yes |
-| HTTP interface (`@HttpExchange` with `@ImportHttpServices`) over `RestClient` | Yes |
-| `@Bean` returning `new RestTemplate()` or `RestClient.create()` | Yes |
-| `new RestTemplate()` or `RestClient.create()` in a field or method | **No** |
-| JDK `HttpClient`, Apache HttpClient used directly, OkHttp | **No** |
-| `WebClient`, Feign | **No** |
+If it warns that no business flows or no outgoing calls were seen, nothing was checked: see
+[What is watched](#what-is-watched). The warning cannot tell you when only *some* of your clients are unwatched.
 
-Apache HttpClient 5 *underneath* `RestClient` or `RestTemplate` is fine. The first three rows need
-`spring-boot-restclient` in your application.
+### 3. Optionally, fail the build
 
-Also not recorded: calls on other threads (`@Async`, executors, `CompletableFuture`, parallel streams), calls outside an
-incoming request (scheduled jobs, startup code, the test's own calls), and retries made inside the HTTP client itself.
+By default CallGuard only reports. To fail the test that causes a finding:
 
-RestTemplate is deprecated by Spring 7.1; prefer `RestClient` in new code.
+```
+mvn verify -Dcallguard.mode=FAIL
+```
 
+or set it per test with `@SpringBootTest(properties = "callguard.mode=FAIL")`, or for all tests in
+`src/test/resources/config/application.properties`. The failure message lists the path of each call.
 
+## When a finding is expected
 
-| Property (`callguard.*`) | Default | Meaning |
-|---|---|---|
-| `enabled` | `true` | Turn everything off with `false` |
-| `mode` | `WARN` | `OFF`, `WARN` (report), `FAIL` (fail the test) |
-| `fail-on-confidence` | `LOW` | Lowest confidence that fails a test: `HIGH`, `MEDIUM`, `LOW` |
-| `base-packages` | your `@SpringBootApplication` package | Frames shown in call paths |
-| `http.enabled` | `true` | |
-| `http.methods` | `GET,HEAD` | Methods checked for repetition |
-| `http.max-occurrences` | `1` | Allowed identical calls per flow |
-| `http.ignore-failed-requests` | `true` | Failed calls do not count (retries) |
-| `http.fingerprint-headers` | | Extra headers that distinguish requests (`Authorization`, `Cookie`, tenant and `Accept*` always do) |
-| `http.ignored-query-params` | | Query parameters that do not distinguish requests |
-| `http.max-invocations-per-flow` | `1000` | Memory bound |
-| `exclude.paths` | `/actuator/**,/oauth/token,/health` | Downstream paths never reported (setting it replaces the defaults) |
-| `reporting.console` / `reporting.json` | `true` | |
-| `reporting.output-directory` | `target/callguard` | |
+A finding means "potentially redundant", not proven. If a repeated call is intentional:
+
+- exclude the downstream path: `callguard.exclude.paths=/health,/flags/**` (this replaces the defaults);
+- allow more identical calls per request: `callguard.http.max-occurrences=2`;
+- if a header makes the requests different, name it: `callguard.http.fingerprint-headers=X-Region`.
+
+Already handled for you: a failed call followed by a retry is not counted, and a write (POST, PUT, ...) to the same
+host and port between two reads makes the second read legitimate.
 
 ## Confidence
 
-`HIGH`: sequential repeats from different call paths, or a single repeat. `MEDIUM`: the calls overlapped in time.
-`LOW`: one call site 3+ times, which may be polling or a loop. A finding means "potentially redundant", not proven.
-A write (POST, PUT, ...) to the same host and port between two reads makes the second read legitimate.
+Each finding has one of these:
+
+- **`HIGH`**: the same request was made again, one after the other, from different places or once more from the same
+  place.
+- **`MEDIUM`**: the identical calls overlapped in time.
+- **`LOW`**: one call site made the request 3 or more times, which may be polling or an intentional loop.
+
+In FAIL mode, `callguard.fail-on-confidence` sets the lowest level that fails a test.
+
+## What is watched
+
+CallGuard checks the outgoing HTTP calls your application makes **while handling an incoming request, on the thread
+handling that request**.
+
+Watched, however the client is created (injected, `new`, a static factory, a field, a local variable or a bean):
+
+- `RestClient`, including HTTP interfaces (`@HttpExchange`) built on it
+- `RestTemplate`
+- Apache HttpClient 4, and 5 with its classic (blocking) API
+- JDK `java.net.http.HttpClient`, both `send` and `sendAsync`
+- Libraries that run on one of these, such as Feign configured with Apache HttpClient
+
+**Not** watched:
+
+- Apache async clients (`HttpAsyncClient`)
+- `HttpURLConnection` used directly
+- OkHttp
+- `WebClient` on its default Reactor Netty connector
+- Calls on other threads (`@Async`, executors, `CompletableFuture.supplyAsync`, parallel streams)
+- Calls outside an incoming request (scheduled jobs, startup code, your tests' own calls)
+- Retries made inside an HTTP client
+
+### The Java agent
+
+To watch clients that Spring did not create, CallGuard attaches a Java agent to the test JVM when the first application
+context starts. It hooks the send methods of the clients above and changes nothing they do.
+
+Java prints `A Java agent has been loaded dynamically`, and a future Java release will require you to allow this. To
+allow it now, which also silences the warning:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <configuration>
+        <argLine>-XX:+EnableDynamicAgentLoading</argLine>
+    </configuration>
+</plugin>
+```
+
+Add the same to `maven-failsafe-plugin` if you use it. If something else already sets `argLine`, such as JaCoCo, use
+`@{argLine} -XX:+EnableDynamicAgentLoading`.
+
+To do without the agent, set `callguard.http.instrument-clients=false`; only clients built from Spring's builders or
+declared as beans are then watched. The same applies if your JVM refuses the agent, and CallGuard logs a warning.
 
 ## Parallel tests
 
-A server thread cannot tell by itself which test sent a request. CallGuard knows when:
+Skip this if your tests run one at a time.
+
+To name the test in a finding, and to fail the right one, CallGuard has to know which test sent a request. It knows
+when:
 
 - the test uses MockMvc;
-- the test calls its server with a client built from the injected `RestClient.Builder` or `RestTemplateBuilder`;
-- only one test is running against that application context (other contexts may be busy);
+- the test calls your server with a client built from the injected `RestClient.Builder` or `RestTemplateBuilder`;
+- only one test is running against that application context;
 - your client sends `X-CallGuard-Test: <ClassName>.<methodName>` (URL-encoded).
 
-Otherwise (e.g. two parallel tests using `RestClient.create` or RestAssured against one server) the test name is left
-empty, and in FAIL mode the last of the overlapping tests fails, saying the finding may belong to another one.
+Otherwise the test name is left empty, and in FAIL mode the last of the overlapping tests fails, saying the finding may
+belong to another one.
 
 > [!NOTE]
-> CallGuard adds the `X-CallGuard-Test` header to a test's own calls to `localhost` when the client was built by
-> Spring. Application calls to other services are never changed.
+> CallGuard adds the `X-CallGuard-Test` header to your tests' own calls to `localhost` when the client was built by
+> Spring. Your application's calls to other services are never changed.
 
-## Limitations
+## Configuration
 
-- See [What CallGuard watches](#what-callguard-watches) for the clients and threads it cannot see.
-- Async servlet requests: the flow ends when the first dispatch returns.
-- Test names and FAIL mode need a Spring test (see Parallel tests below).
-- `report.json` is written at JVM exit; with several Surefire/Failsafe JVMs, the last one to exit wins.
+All properties are optional, and your IDE completes and documents them.
 
-## Overhead
+| Property (`callguard.*`) | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false` turns CallGuard off |
+| `mode` | `WARN` | `OFF`, `WARN` (report), `FAIL` (also fail the test) |
+| `fail-on-confidence` | `LOW` | Lowest confidence that fails a test: `HIGH`, `MEDIUM`, `LOW` |
+| `base-packages` | your `@SpringBootApplication` package | Packages shown in call paths |
+| `http.enabled` | `true` | Check outgoing HTTP calls |
+| `http.instrument-clients` | `true` | Use the Java agent |
+| `http.methods` | `GET,HEAD` | Methods checked for repetition |
+| `http.max-occurrences` | `1` | Allowed identical calls per request |
+| `http.ignore-failed-requests` | `true` | Failed calls do not count |
+| `http.fingerprint-headers` | | Extra headers that make requests different (`Authorization`, `Cookie`, tenant and `Accept*` always do) |
+| `http.ignored-query-params` | | Query parameters that do not make requests different |
+| `http.max-invocations-per-flow` | `1000` | Most calls recorded per request |
+| `exclude.paths` | `/actuator/**,/oauth/token,/health` | Downstream paths never reported |
+| `reporting.console` | `true` | Print findings and the summary |
+| `reporting.json` | `true` | Write `report.json` |
+| `reporting.output-directory` | `target/callguard` | Where `report.json` goes |
 
-About 29 µs per recorded call (80-frame stack, Java 25, AMD Ryzen AI 9 465), close to zero outside a request.
-It is a microbenchmark of the interceptor alone. Reproduce with `mvn verify -Dcallguard.benchmark=true`.
+## Good to know
 
-## Building
+- Request headers and bodies are kept only as hashes, and secret-looking query values are masked in reports.
+- For asynchronous servlet requests, checking stops when the first dispatch returns.
+- Test names and FAIL mode need a Spring test.
+- With several Surefire or Failsafe JVMs, the last one to exit writes `report.json`.
+- Recording costs about 29 µs per outgoing call in a microbenchmark, and close to nothing outside a request.
 
-`mvn verify` builds and tests everything; `mvn verify -Pcoverage` also writes a coverage report to
-`callguard-example/target/site/jacoco-aggregate/`.
+## Examples
 
-`callguard-example` is a shop app with a deliberate redundant call. To see what CallGuard watches, read
-[`callguard-example/src/main/java/com/example/shop/clients`](callguard-example/src/main/java/com/example/shop/clients):
-one small controller per client style, watched and unwatched, each with a comment. `ClientSupportTest` proves them.
+[`callguard-example`](callguard-example) is a small shop application with a deliberate redundant call. Its
+[`clients`](callguard-example/src/main/java/com/example/shop/clients) package has one commented controller per client
+family, watched and unwatched.
 
 ## License
 

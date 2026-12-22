@@ -5,6 +5,7 @@ import io.github.kosa12.callguard.core.record.FlowRecorder;
 import io.github.kosa12.callguard.core.record.StackCapture;
 import io.github.kosa12.callguard.core.context.ThreadLocalContextProvider;
 import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
+import io.github.kosa12.callguard.spring.web.HttpCallRecorder;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
@@ -30,8 +31,8 @@ class OverheadBenchmarkTest {
 
     private final ThreadLocalContextProvider context = new ThreadLocalContextProvider();
     private final FlowRecorder recorder = new FlowRecorder(1000);
-    private final CallGuardInterceptor interceptor = new CallGuardInterceptor(context, recorder,
-            new DefaultFingerprintStrategy(), new StackCapture(List.of("com.example")));
+    private final CallGuardInterceptor interceptor = new CallGuardInterceptor(new HttpCallRecorder(context, recorder,
+            new DefaultFingerprintStrategy(), new StackCapture(List.of("com.example"))));
     private final MockClientHttpRequest request = new MockClientHttpRequest(HttpMethod.GET, URI.create("http://customer/customers/42?x=1"));
     private final ClientHttpRequestExecution noNetwork = (r, b) -> new MockClientHttpResponse(new byte[0], HttpStatus.OK);
 

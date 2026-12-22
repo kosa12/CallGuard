@@ -25,7 +25,7 @@ class CallGuardInterceptorTest {
     private final FlowRecorder recorder = new FlowRecorder(10);
 
     private CallGuardInterceptor interceptor(FingerprintStrategy fingerprints) {
-        return new CallGuardInterceptor(context, recorder, fingerprints, new StackCapture(List.of()));
+        return new CallGuardInterceptor(new HttpCallRecorder(context, recorder, fingerprints, new StackCapture(List.of())));
     }
 
     private static MockClientHttpRequest request(String url) {

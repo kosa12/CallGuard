@@ -1,10 +1,12 @@
 package io.github.kosa12.callguard.spring;
 
+import io.github.kosa12.callguard.spring.agent.ClientInstrumentation;
 import io.github.kosa12.callguard.spring.report.ReportCollector;
 import io.github.kosa12.callguard.spring.report.RunReport;
 import io.github.kosa12.callguard.spring.test.CurrentTest;
 import io.github.kosa12.callguard.spring.web.CallGuardFilter;
 import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
+import io.github.kosa12.callguard.spring.web.HttpCallRecorder;
 import io.github.kosa12.callguard.core.report.ConsoleReporter;
 import io.github.kosa12.callguard.core.fingerprint.DefaultFingerprintStrategy;
 import io.github.kosa12.callguard.core.detection.DetectionEngine;
@@ -26,6 +28,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.restclient.RestClientCustomizer;
@@ -87,8 +90,21 @@ public class CallGuardAutoConfiguration {
     }
 
     @Bean
-    CallGuardInterceptor callGuardInterceptor(ThreadLocalContextProvider ctx, FlowRecorder recorder, FingerprintStrategy fp, StackCapture stacks) {
-        return new CallGuardInterceptor(ctx, recorder, fp, stacks);
+    HttpCallRecorder callGuardHttpCallRecorder(ThreadLocalContextProvider ctx, FlowRecorder recorder, FingerprintStrategy fp,
+                                               StackCapture stacks) {
+        return new HttpCallRecorder(ctx, recorder, fp, stacks);
+    }
+
+    @Bean
+    CallGuardInterceptor callGuardInterceptor(HttpCallRecorder calls) {
+        return new CallGuardInterceptor(calls);
+    }
+
+    /** Watches clients however they are created, by rewriting them with a Java agent. */
+    @Bean
+    @ConditionalOnProperty(name = "callguard.http.instrument-clients", matchIfMissing = true)
+    ClientInstrumentation callGuardClientInstrumentation(HttpCallRecorder calls) {
+        return ClientInstrumentation.start(calls);
     }
 
     // Only clients built from Spring's builders are instrumented; `new RestTemplate()` / `RestClient.create()` are not.
