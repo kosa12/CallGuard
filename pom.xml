@@ -5,7 +5,7 @@
 
     <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-parent</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
     <packaging>pom</packaging>
     <name>CallGuard</name>
     <description>Detects redundant downstream HTTP calls in Spring Boot business flows during integration tests.</description>
