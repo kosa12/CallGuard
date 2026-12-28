@@ -9,6 +9,7 @@ import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
 import io.github.kosa12.callguard.spring.web.HttpCallRecorder;
 import io.github.kosa12.callguard.core.report.Baseline;
 import io.github.kosa12.callguard.core.report.ConsoleReporter;
+import io.github.kosa12.callguard.core.report.SourcePages;
 import io.github.kosa12.callguard.core.fingerprint.DefaultFingerprintStrategy;
 import io.github.kosa12.callguard.core.detection.DetectionEngine;
 import io.github.kosa12.callguard.core.fingerprint.FingerprintStrategy;
@@ -105,9 +106,18 @@ public class CallGuardAutoConfiguration {
         RunReport.register(collector, reporting.isJson() ? java.nio.file.Path.of(reporting.getOutputDirectory()) : null,
                 reporting.isConsole());
         if (reporting.isHtml()) {
-            RunReport.registerHtml(collector, java.nio.file.Path.of(reporting.getOutputDirectory()));
+            RunReport.registerHtml(collector, java.nio.file.Path.of(reporting.getOutputDirectory()), sourceDirectories(reporting));
         }
         return collector;
+    }
+
+    /** Configured directories come first, so that they win over the conventional ones. */
+    private static List<java.nio.file.Path> sourceDirectories(CallGuardProperties.Reporting reporting) {
+        if (!reporting.isSources()) {
+            return List.of();
+        }
+        return java.util.stream.Stream.concat(reporting.getSourceDirectories().stream().map(java.nio.file.Path::of),
+                SourcePages.conventionalDirectories(java.nio.file.Path.of("")).stream()).toList();
     }
 
     @Bean

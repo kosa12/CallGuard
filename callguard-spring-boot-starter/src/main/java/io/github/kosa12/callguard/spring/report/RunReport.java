@@ -4,6 +4,8 @@ import io.github.kosa12.callguard.core.report.Baseline;
 import io.github.kosa12.callguard.core.report.HtmlReport;
 import io.github.kosa12.callguard.core.report.JsonReport;
 import io.github.kosa12.callguard.core.model.Violation;
+import io.github.kosa12.callguard.core.model.Frame;
+import io.github.kosa12.callguard.core.report.SourcePages;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -11,9 +13,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 /**
  * One JSON and one HTML report per JVM. Test suites create several (cached) Spring contexts, each with its own collector; this
@@ -23,6 +28,7 @@ public final class RunReport {
 
     private static final Map<Path, List<ReportCollector>> COLLECTORS = new ConcurrentHashMap<>();
     private static final Map<Path, List<ReportCollector>> PAGES = new ConcurrentHashMap<>();
+    private static final Map<Path, Set<Path>> SOURCES = new ConcurrentHashMap<>();
     private static final List<ReportCollector> SUMMARIZED = new CopyOnWriteArrayList<>();
     private static final Map<Path, List<ReportCollector>> BASELINES = new ConcurrentHashMap<>();
     private static final AtomicBoolean HOOK = new AtomicBoolean();
@@ -41,8 +47,12 @@ public final class RunReport {
         writeAtExit();
     }
 
-    /** At JVM exit, include what this collector found in {@code report.html}. */
-    public static void registerHtml(ReportCollector collector, Path directory) {
+    /**
+     * At JVM exit, include what this collector found in {@code report.html}. Source files found in
+     * {@code sourceDirectories} are rendered next to it; none are if the list is empty.
+     */
+    public static void registerHtml(ReportCollector collector, Path directory, List<Path> sourceDirectories) {
+        SOURCES.computeIfAbsent(directory.toAbsolutePath(), d -> new CopyOnWriteArraySet<>()).addAll(sourceDirectories);
         PAGES.computeIfAbsent(directory.toAbsolutePath(), d -> new CopyOnWriteArrayList<>()).add(collector);
         writeAtExit();
     }
@@ -102,7 +112,18 @@ public final class RunReport {
                 JsonReport.render(flows(collectors), calls(collectors), violations(collectors))));
         PAGES.forEach((dir, collectors) -> write(dir.resolve("report.html"),
                 HtmlReport.render(flows(collectors), calls(collectors), violations(collectors),
-                        v -> collectors.stream().anyMatch(c -> c.isAccepted(v)))));
+                        v -> collectors.stream().anyMatch(c -> c.isAccepted(v)),
+                        sources(dir, violations(collectors)))));
+    }
+
+    /** The report is still worth writing when the source pages cannot be. */
+    private static Function<Frame, String> sources(Path dir, List<Violation> violations) {
+        try {
+            return SourcePages.write(dir, List.copyOf(SOURCES.get(dir)), violations);
+        } catch (IOException e) {
+            System.err.println("CallGuard could not write the source pages under " + dir + ": " + e);
+            return frame -> null;
+        }
     }
 
     private static long flows(List<ReportCollector> collectors) {

@@ -62,8 +62,21 @@ mvn verify
 ```
 
 Findings are printed to the console and written to `target/callguard/`: open `report.html` in a browser, or read
-`report.json` from a script. The HTML report shows a finding hit by several tests once, puts what is not in your
-baseline first, and needs no network or scripts. The run ends with a summary:
+`report.json` from a script. The HTML report shows a finding hit by several tests once, groups them by the route that
+handled the request (such as `/users/{name}`), puts what is not in your baseline first, and needs no network or scripts.
+
+Each line of a call path links to the source file, with the calling lines highlighted, as in a coverage report. The
+pages are written to `sources/` next to `report.html`, so **keep the whole `target/callguard/` directory** when you
+archive it in CI.
+
+> [!WARNING]
+> The source pages are copies of your files, including anything hardcoded in them. If the report travels further than
+> your repository may, set `callguard.reporting.sources=false`.
+
+Sources are looked for in `src/main/java` and `src/main/kotlin` of the module under test and of the modules beside it.
+Add others, such as generated code, with `callguard.reporting.source-directories`.
+
+The run ends with a summary:
 
 ```
 CallGuard: 15 business flow(s), 29 outgoing HTTP call(s), 8 finding(s).
@@ -264,6 +277,8 @@ All properties are optional, and your IDE completes and documents them.
 | `reporting.console` | `true` | Print findings and the summary |
 | `reporting.json` | `true` | Write `report.json` |
 | `reporting.html` | `true` | Write `report.html` |
+| `reporting.sources` | `true` | Include the source files named in findings |
+| `reporting.source-directories` | | Source directories to search besides the conventional ones |
 | `reporting.output-directory` | `target/callguard` | Where the reports go |
 
 ## Good to know

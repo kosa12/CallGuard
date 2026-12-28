@@ -108,6 +108,16 @@ public class CallGuardProperties {
         private boolean json = true;
         /** Whether report.html is written when the test JVM exits. */
         private boolean html = true;
+        /** Whether the HTML report links to copies of the source files named in findings. */
+        private boolean sources = true;
+        /** Source directories besides src/main/java and src/main/kotlin of this module and the modules beside it. */
+        private List<String> sourceDirectories = new ArrayList<>();
+
+        public boolean isSources() { return sources; }
+        public void setSources(boolean sources) { this.sources = sources; }
+        public List<String> getSourceDirectories() { return sourceDirectories; }
+        public void setSourceDirectories(List<String> v) { this.sourceDirectories = v; }
+
         /** Directory for the reports, relative to the working directory of the tests. */
         private String outputDirectory = "target/callguard";
 

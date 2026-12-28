@@ -27,6 +27,7 @@ import net.bytebuddy.pool.TypePool;
 import net.bytebuddy.utility.JavaModule;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Rewrites the HTTP clients themselves, so that they are watched however they were created: Spring's request classes
@@ -107,13 +108,14 @@ public final class ClientInstrumentation implements AutoCloseable {
     }
 
     private static AgentBuilder.Transformer advise(ElementMatcher<? super MethodDescription> methods) {
-        return (builder, type, loader, module, domain) -> builder.visit(Advice.to(HttpAdvice.class).on(methods));
+        return (builder, type, loader, module, domain) ->
+                builder.visit(Advice.to(HttpAdvice.class).on(methods));
     }
 
     /** A client that cannot be rewritten is silently unwatched unless someone says so. */
     static final class FailureLog extends AgentBuilder.Listener.Adapter {
         @Override
-        public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable failure) {
+        public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, @NonNull Throwable failure) {
             // Byte Buddy inspects every class; only a failure on one of the client libraries costs anything
             String message = "CallGuard cannot watch " + typeName + "; its calls are not recorded";
             if (CLIENT_PACKAGES.stream().anyMatch(typeName::startsWith)) {

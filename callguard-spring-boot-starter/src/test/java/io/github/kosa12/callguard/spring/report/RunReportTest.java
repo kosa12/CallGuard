@@ -101,6 +101,29 @@ class RunReportTest {
     }
 
     @Test
+    void theReportIsWrittenEvenWhenItsSourcePagesCannotBe(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("sources"), "a file where the pages' directory should be");
+        Files.writeString(dir.resolve("Shop.java"), "class Shop {}");
+        var call = new io.github.kosa12.callguard.core.model.Invocation("i", "f", "GET", "http", "svc", 80, "/a", "", "fp", 200, 1,
+                java.time.Instant.EPOCH,
+                java.util.List.of(new io.github.kosa12.callguard.core.model.Frame("Shop", "buy", "Shop.java", 1)), null);
+        var flow = new io.github.kosa12.callguard.core.model.FlowSnapshot("f", "GET /x", null, java.util.List.of(call), 0);
+        var collector = new ReportCollector();
+        collector.report(flow, java.util.List.of(new io.github.kosa12.callguard.core.model.Violation("HTTP001", "t", flow, "r",
+                java.util.List.of(call, call), 1, 1, io.github.kosa12.callguard.core.model.Violation.Confidence.HIGH, "r")));
+        RunReport.registerHtml(collector, dir, java.util.List.of(dir));
+        try {
+            RunReport.writeAll();
+            assertThat(Files.readString(dir.resolve("report.html"))).contains("Shop.buy(Shop.java:1)")
+                    .doesNotContain("href=\"sources");
+        } finally {
+            var field = RunReport.class.getDeclaredField("PAGES");
+            field.setAccessible(true);
+            ((java.util.Map<?, ?>) field.get(null)).clear(); // the directory is about to be deleted
+        }
+    }
+
+    @Test
     void warnsWhenNothingWasWatched() {
         assertThat(RunReport.summary(0, 0, 0)).startsWith("WARNING").contains("No incoming requests");
         assertThat(RunReport.summary(3, 0, 0)).startsWith("WARNING").contains("3 business flow(s)", "No outgoing calls");

@@ -20,7 +20,7 @@ public final class JsonReport {
                 .comparing((Violation v) -> v.flow().testName() == null ? "" : v.flow().testName())
                 .thenComparing(v -> v.flow().entryPoint())
                 .thenComparing(Violation::request)
-                .thenComparing(v -> v.invocations().get(0).start())).toList();
+                .thenComparing(v -> v.invocations().getFirst().start())).toList();
 
         Map<String, Integer> byRule = new TreeMap<>();
         Map<String, Integer> byEntry = new TreeMap<>();
@@ -29,7 +29,7 @@ public final class JsonReport {
         List<Object> items = new ArrayList<>();
         for (Violation v : sorted) {
             byRule.merge(v.rule(), 1, Integer::sum);
-            byEntry.merge(v.flow().entryPoint(), 1, Integer::sum);
+            byEntry.merge(Baseline.endpoint(v.flow()), 1, Integer::sum);
             redundant += v.redundantCalls();
             redundantMs += v.redundantDurationMs();
             items.add(violation(v));

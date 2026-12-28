@@ -12,11 +12,16 @@ import org.junit.jupiter.api.Test;
 
 class HtmlReportTest {
 
-    private static Violation finding(String test, String path, Violation.Confidence confidence) {
+    private static Violation finding(String entryPoint, String route, String test, String path,
+                                     Violation.Confidence confidence) {
         Invocation call = new Invocation("i", "f", "GET", "http", "svc", 80, path, "", "fp", 200, 7, Instant.EPOCH,
                 List.of(new Frame("com.example.Shop", "buy", "Shop.java", 3)), null);
-        return new Violation("HTTP001", "Redundant", new FlowSnapshot("f", "GET /x", test, List.of(call), 0),
+        return new Violation("HTTP001", "Redundant", new FlowSnapshot("f", entryPoint, test, List.of(call), 0, route),
                 "GET http://svc" + path, List.of(call, call), 1, 7, confidence, "Reuse it.");
+    }
+
+    private static Violation finding(String test, String path, Violation.Confidence confidence) {
+        return finding("GET /x", null, test, path, confidence);
     }
 
     @Test
@@ -24,12 +29,23 @@ class HtmlReportTest {
         String html = HtmlReport.render(3, 6, List.of(finding("B.second", "/c/2", Violation.Confidence.HIGH),
                 finding("A.first", "/c/1", Violation.Confidence.HIGH), finding(null, "/c/3", Violation.Confidence.HIGH)),
                 v -> false);
-        assertThat(html).containsOnlyOnce("<details>")
-                .contains("seen 3 times", "<code>A.first</code>, <code>B.second</code>", "Shop.buy(Shop.java:3)",
-                        "Call 2 (7 ms)", "same call path", "Reuse it.",
-                        "<code>HTTP001 | GET /x | GET http://svc/c/{id}</code>", "<b>1</b>different findings",
-                        "<b>3</b>potentially redundant calls")
-                .doesNotContain("class=\"warning\"", "in baseline</span>");
+        assertThat(html).containsOnlyOnce("<h3 ")
+                .contains("<td>3</td><td>6</td><td>1</td><td>3</td>", "<code>A.first</code>, <code>B.second</code>",
+                        "Shop.buy(Shop.java:3)", "Call 2 (7 ms)", "same call path", "Reuse it.",
+                        "<pre>HTTP001 | GET /x | GET http://svc/c/{id}</pre>", "<td>3</td><td>no</td>")
+                .doesNotContain("class=\"warning\"", "<a href=\"sources");
+    }
+
+    @Test
+    void theMatchedRouteGroupsNamesThatDoNotLookLikeIds() {
+        String html = HtmlReport.render(2, 4, List.of(
+                finding("GET /users/alice", "GET /users/{name}", "t", "/rates", Violation.Confidence.HIGH),
+                finding("GET /users/bob", "GET /users/{name}", "t", "/rates", Violation.Confidence.HIGH)), v -> false);
+        assertThat(html).containsOnlyOnce("<h3 ")
+                .contains("<tr><td><code>GET /users/{name}</code></td><td>2</td></tr>")
+                // the real path stays in the details, and both baseline lines are offered
+                .contains("in <code>GET /users/alice</code></h3>",
+                        "HTTP001 | GET /users/alice | GET http://svc/rates\nHTTP001 | GET /users/bob | GET http://svc/rates");
     }
 
     @Test
@@ -39,7 +55,14 @@ class HtmlReportTest {
                 v -> v.request().endsWith("/accepted"));
         assertThat(html.indexOf("svc/high</code>")).isLessThan(html.indexOf("svc/low</code>"));
         assertThat(html.indexOf("svc/low</code>")).isLessThan(html.indexOf("svc/accepted</code>"));
-        assertThat(html).containsOnlyOnce("in baseline</span>").contains("seen 1 time<");
+        assertThat(html).containsOnlyOnce("<td>yes</td>");
+    }
+
+    @Test
+    void framesLinkToTheirSourceWhenThereIsOne() {
+        String html = HtmlReport.render(1, 2, List.of(finding("t", "/a", Violation.Confidence.LOW)), v -> false,
+                frame -> "sources/com/example/Shop.java.html#L" + frame.line());
+        assertThat(html).contains("<a href=\"sources/com/example/Shop.java.html#L3\">Shop.buy(Shop.java:3)</a>");
     }
 
     @Test

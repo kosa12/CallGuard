@@ -3,6 +3,7 @@ package io.github.kosa12.callguard.spring.web;
 import io.github.kosa12.callguard.core.detection.DetectionEngine;
 import io.github.kosa12.callguard.core.record.FlowRecorder;
 import io.github.kosa12.callguard.core.report.Reporter;
+import io.github.kosa12.callguard.core.model.FlowSnapshot;
 import io.github.kosa12.callguard.core.context.ThreadLocalContextProvider;
 import io.github.kosa12.callguard.core.model.Violation;
 import jakarta.servlet.FilterChain;
@@ -42,13 +43,24 @@ public final class CallGuardFilter extends OncePerRequestFilter {
         try (var _ = context.bind(flowId)) {
             chain.doFilter(req, res);
         } finally {
-            analyze(flowId);
+            analyze(flowId, req);
         }
     }
 
-    private void analyze(String flowId) {
+    /** The route Spring MVC matched, so that reports can group by endpoint; null if it matched none in particular. */
+    private static String route(HttpServletRequest req) {
+        // by name, so that servlet applications without Spring MVC still work
+        Object pattern = req.getAttribute("org.springframework.web.servlet.HandlerMapping.bestMatchingPattern");
+        // "/**" is what static resources and catch-alls match: it names no endpoint
+        return pattern == null || "/**".equals(pattern.toString()) ? null
+                : req.getMethod() + " " + req.getContextPath() + pattern;
+    }
+
+    private void analyze(String flowId, HttpServletRequest req) {
         try {
-            recorder.close(flowId, flow -> {
+            recorder.close(flowId, closed -> {
+                FlowSnapshot flow = new FlowSnapshot(closed.id(), closed.entryPoint(), closed.testName(),
+                        closed.invocations(), closed.dropped(), route(req));
                 List<Violation> violations = engine.analyze(flow);
                 reporters.forEach(r -> r.report(flow, violations));
             });

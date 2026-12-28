@@ -1,5 +1,6 @@
 package io.github.kosa12.callguard.core.report;
 
+import io.github.kosa12.callguard.core.model.FlowSnapshot;
 import io.github.kosa12.callguard.core.model.Invocation;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.io.IOException;
@@ -50,14 +51,21 @@ public final class Baseline {
 
     /** The line that identifies this finding. */
     public static String entry(Violation violation) {
-        String flow = violation.flow().entryPoint();
-        int space = flow.indexOf(' ');
-        return violation.rule() + " | " + flow.substring(0, space + 1) + path(flow.substring(space + 1))
-                + " | " + request(violation);
+        return violation.rule() + " | " + normalized(violation.flow().entryPoint()) + " | " + request(violation);
+    }
+
+    /** The endpoint to group a flow under in reports: the matched route, or else the path with IDs replaced. */
+    static String endpoint(FlowSnapshot flow) {
+        return flow.route() != null ? flow.route() : normalized(flow.entryPoint());
+    }
+
+    private static String normalized(String entryPoint) {
+        int space = entryPoint.indexOf(' ');
+        return entryPoint.substring(0, space + 1) + path(entryPoint.substring(space + 1));
     }
 
     /** A custom rule may report a finding that is not about particular calls; its own description then identifies it. */
-    private static String request(Violation violation) {
+    static String request(Violation violation) {
         if (violation.invocations().isEmpty()) {
             return violation.request();
         }

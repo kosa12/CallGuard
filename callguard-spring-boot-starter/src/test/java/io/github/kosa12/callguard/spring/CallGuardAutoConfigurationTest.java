@@ -33,6 +33,8 @@ class CallGuardAutoConfigurationTest {
         source.put("callguard.http.max-invocations-per-flow", "5");
         source.put("callguard.http.write-invalidates", "resource");
         source.put("callguard.http.read-only-paths", "/search");
+        source.put("callguard.reporting.sources", "false");
+        source.put("callguard.reporting.source-directories", "gen/java");
         source.put("callguard.exclude.paths", "/x");
         source.put("callguard.reporting.console", "false");
         source.put("callguard.reporting.json", "false");
@@ -51,6 +53,8 @@ class CallGuardAutoConfigurationTest {
         assertThat(p.getHttp().getWriteInvalidates())
                 .isEqualTo(io.github.kosa12.callguard.core.detection.Http001Rule.WriteScope.RESOURCE);
         assertThat(p.getHttp().getReadOnlyPaths()).containsExactly("/search");
+        assertThat(p.getReporting().isSources()).isFalse();
+        assertThat(p.getReporting().getSourceDirectories()).containsExactly("gen/java");
         assertThat(p.getHttp().getMaxOccurrences()).isEqualTo(3);
         assertThat(p.getHttp().isIgnoreFailedRequests()).isFalse();
         assertThat(p.getHttp().getFingerprintHeaders()).containsExactly("X-A");
@@ -86,6 +90,12 @@ class CallGuardAutoConfigurationTest {
         withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.file=" + dir.resolve("typo"));
         // nothing to write to: warned about, not fatal
         withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.update=true");
+    }
+
+    @Test
+    void theReportCanBeWrittenWithoutSourcesOrWithExtraOnes() {
+        withReportCollector(c -> assertThat(c.violations()).isEmpty(), "callguard.reporting.sources=false");
+        withReportCollector(c -> assertThat(c.violations()).isEmpty(), "callguard.reporting.source-directories=gen/java");
     }
 
     @Test
