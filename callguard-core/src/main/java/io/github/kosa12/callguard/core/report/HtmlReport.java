@@ -65,7 +65,9 @@ public final class HtmlReport {
         total(html, violations.stream().mapToInt(Violation::redundantCalls).sum(), "potentially redundant calls");
         html.append("</p>\n");
         if (flows == 0) {
-            html.append("<p class=\"warning\">No incoming requests were seen, so nothing was checked.</p>\n");
+            html.append("<p class=\"warning\">No incoming requests were handled in this JVM, so nothing was checked here. ")
+                    .append("If your tests call an application running as a separate process or container, CallGuard must be on ")
+                    .append("that application's classpath, and its report is written where that application runs.</p>\n");
         } else if (calls == 0) {
             html.append("<p class=\"warning\">No outgoing calls were seen, so nothing was checked.</p>\n");
         } else if (groups.isEmpty()) {

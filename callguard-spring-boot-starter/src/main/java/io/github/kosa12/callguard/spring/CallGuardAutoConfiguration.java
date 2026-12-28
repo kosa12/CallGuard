@@ -115,7 +115,7 @@ public class CallGuardAutoConfiguration {
     DetectionEngine callGuardDetectionEngine(CallGuardProperties p) {
         var h = p.getHttp();
         return new DetectionEngine(List.of(new Http001Rule(Set.copyOf(h.getMethods()), h.getMaxOccurrences(),
-                h.isIgnoreFailedRequests(), p.getExclude().getPaths())));
+                h.isIgnoreFailedRequests(), p.getExclude().getPaths(), h.getWriteInvalidates(), h.getReadOnlyPaths())));
     }
 
     @Bean

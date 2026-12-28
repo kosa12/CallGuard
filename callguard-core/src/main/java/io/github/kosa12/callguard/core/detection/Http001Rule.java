@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
 /**
  * HTTP001: equivalent safe requests repeated inside one flow.
  * <ul>
- *   <li>A state-changing request to the same host:port between two reads starts a new group (the re-read is legitimate).</li>
+ *   <li>A state-changing request between two reads starts a new group (the re-read is legitimate). How far a write
+ *       reaches is set by {@link WriteScope}; paths that are declared read-only never count as writes.</li>
  *   <li>Failed requests never count when {@code ignoreFailed} (retry after failure).</li>
  *   <li>Overlapping calls get MEDIUM confidence; the same call site 3+ times (polling/loop) gets LOW; the rest HIGH.</li>
  * </ul>
@@ -24,12 +25,31 @@ public final class Http001Rule implements DetectionRule {
 
     public static final String ID = "HTTP001";
 
+    /** Which reads a write makes legitimate to repeat. */
+    public enum WriteScope {
+        /** Every read of the same host and port. */
+        HOST,
+        /** Reads of the written path, of anything under it, and of anything above it, on the same host and port. */
+        RESOURCE,
+        /** None. */
+        NONE
+    }
+
+    private final WriteScope writeScope;
+    private final List<Pattern> readOnly;
     private final Set<String> methods;
     private final int maxOccurrences;
     private final boolean ignoreFailed;
     private final List<Pattern> excludes;
 
     public Http001Rule(Set<String> methods, int maxOccurrences, boolean ignoreFailed, List<String> excludePaths) {
+        this(methods, maxOccurrences, ignoreFailed, excludePaths, WriteScope.HOST, List.of());
+    }
+
+    public Http001Rule(Set<String> methods, int maxOccurrences, boolean ignoreFailed, List<String> excludePaths,
+                       WriteScope writeScope, List<String> readOnlyPaths) {
+        this.writeScope = writeScope;
+        this.readOnly = readOnlyPaths.stream().map(Http001Rule::glob).toList();
         this.methods = methods.stream().map(m -> m.toUpperCase(Locale.ROOT)).collect(java.util.stream.Collectors.toUnmodifiableSet());
         this.maxOccurrences = maxOccurrences;
         this.ignoreFailed = ignoreFailed;
@@ -44,21 +64,42 @@ public final class Http001Rule implements DetectionRule {
         for (Invocation inv : ordered) {
             String method = inv.method().toUpperCase(Locale.ROOT);
             if (!method.equals("GET") && !method.equals("HEAD") && !method.equals("OPTIONS")) {
-                // a write may change what the next read returns: close this host's open groups
-                groups.entrySet().removeIf(e -> {
-                    boolean same = e.getValue().getFirst().authority().equals(inv.authority());
-                    if (same) {
-                        flush(flow, e.getValue(), out);
+                // a write may change what the next read returns: close the open groups it reaches
+                if (matches(readOnly, inv.path())) {
+                    continue;
+                }
+                groups.values().removeIf(group -> {
+                    boolean reached = reaches(inv, group.getFirst());
+                    if (reached) {
+                        flush(flow, group, out);
                     }
-                    return same;
+                    return reached;
                 });
-            } else if (methods.contains(method) && excludes.stream().noneMatch(p -> p.matcher(inv.path()).matches())
+            } else if (methods.contains(method) && !matches(excludes, inv.path())
                     && !(ignoreFailed && inv.failed())) {
                 groups.computeIfAbsent(inv.fingerprint(), _ -> new ArrayList<>()).add(inv);
             }
         }
         groups.values().forEach(g -> flush(flow, g, out));
         return out;
+    }
+
+    private static boolean matches(List<Pattern> patterns, String path) {
+        return patterns.stream().anyMatch(p -> p.matcher(path).matches());
+    }
+
+    private boolean reaches(Invocation write, Invocation read) {
+        if (writeScope == WriteScope.NONE || !write.authority().equals(read.authority())) {
+            return false;
+        }
+        String written = directory(write.path());
+        String fetched = directory(read.path());
+        return writeScope == WriteScope.HOST || written.startsWith(fetched) || fetched.startsWith(written);
+    }
+
+    /** With a trailing slash, so that a prefix only matches whole segments: /customers/4 is not above /customers/42. */
+    private static String directory(String path) {
+        return path.endsWith("/") ? path : path + "/";
     }
 
     private void flush(FlowSnapshot flow, List<Invocation> group, List<Violation> out) {

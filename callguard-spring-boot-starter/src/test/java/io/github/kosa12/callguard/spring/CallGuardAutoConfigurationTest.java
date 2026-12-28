@@ -31,6 +31,8 @@ class CallGuardAutoConfigurationTest {
         source.put("callguard.http.fingerprint-headers", "X-A");
         source.put("callguard.http.ignored-query-params", "ts");
         source.put("callguard.http.max-invocations-per-flow", "5");
+        source.put("callguard.http.write-invalidates", "resource");
+        source.put("callguard.http.read-only-paths", "/search");
         source.put("callguard.exclude.paths", "/x");
         source.put("callguard.reporting.console", "false");
         source.put("callguard.reporting.json", "false");
@@ -46,6 +48,9 @@ class CallGuardAutoConfigurationTest {
         assertThat(p.getHttp().isEnabled()).isFalse();
         assertThat(p.getHttp().getMethods()).containsExactly("GET");
         assertThat(p.getHttp().isInstrumentClients()).isFalse();
+        assertThat(p.getHttp().getWriteInvalidates())
+                .isEqualTo(io.github.kosa12.callguard.core.detection.Http001Rule.WriteScope.RESOURCE);
+        assertThat(p.getHttp().getReadOnlyPaths()).containsExactly("/search");
         assertThat(p.getHttp().getMaxOccurrences()).isEqualTo(3);
         assertThat(p.getHttp().isIgnoreFailedRequests()).isFalse();
         assertThat(p.getHttp().getFingerprintHeaders()).containsExactly("X-A");

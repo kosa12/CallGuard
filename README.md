@@ -67,8 +67,24 @@ baseline first, and needs no network or scripts. The run ends with a summary:
 CallGuard: 15 business flow(s), 29 outgoing HTTP call(s), 8 finding(s).
 ```
 
-If it warns that no business flows or no outgoing calls were seen, nothing was checked: see
-[What is watched](#what-is-watched). The warning cannot tell you when only *some* of your clients are unwatched.
+A warning means nothing was checked:
+
+- **No business flows:** no incoming request was handled in the JVM that printed it. If your tests call an application
+  running as a separate process or container, see [below](#tests-that-call-a-separately-running-application).
+- **No outgoing calls:** see [What is watched](#what-is-watched).
+
+The warning cannot tell you when only *some* of your clients are unwatched.
+
+#### Tests that call a separately running application
+
+CallGuard works inside the application's process. A copy on your tests' classpath only sees the tests, so it prints
+`0 business flow(s)` however much the application does. To check such a setup:
+
+1. Add the dependency to the application under test, through a Maven profile or a test image. Do not ship it to
+   production.
+2. Findings are printed to the **application's** console, and the reports are written **when the application stops**
+   (cleanly: a killed process writes nothing), relative to its working directory.
+3. `FAIL` mode cannot fail your tests from there, and findings have no test name. Have your build read `report.json`.
 
 ### 3. Optionally, fail the build
 
@@ -123,8 +139,24 @@ A finding means "potentially redundant", not proven. If a repeated call is inten
 - allow more identical calls per request: `callguard.http.max-occurrences=2`;
 - if a header makes the requests different, name it: `callguard.http.fingerprint-headers=X-Region`.
 
-Already handled for you: a failed call followed by a retry is not counted, and a write (POST, PUT, ...) to the same
-host and port between two reads makes the second read legitimate.
+Already handled for you: a failed call followed by a retry is not counted, and a write (POST, PUT, ...) between two
+reads makes the second read legitimate.
+
+### Writes
+
+By default any write to the same host and port counts, which is cautious: an unrelated `POST /audit-log` hides a
+duplicate read. If that is too broad, for example because everything goes through one gateway:
+
+- `callguard.http.read-only-paths=/search,/graphql,/audit-log` names paths that change nothing, so they never count.
+  Only list a GraphQL endpoint if your application sends no mutations to it.
+- `callguard.http.write-invalidates` sets how far a write reaches:
+  - `host` (default): every read of the same host and port;
+  - `resource`: only the written path, what is under it and what is above it. `PUT /customers/42` covers reads of
+    `/customers/42`, `/customers/42/address` and `/customers`, but not `/orders`;
+  - `none`: writes never make a repeated read legitimate.
+
+With `resource` or `none` you may see findings that are fine, since CallGuard cannot know that `POST /orders` also
+changes a customer.
 
 ## Confidence
 
@@ -222,6 +254,8 @@ All properties are optional, and your IDE completes and documents them.
 | `http.fingerprint-headers` | | Extra headers that make requests different (`Authorization`, `Cookie`, tenant and `Accept*` always do) |
 | `http.ignored-query-params` | | Query parameters that do not make requests different |
 | `http.max-invocations-per-flow` | `1000` | Most calls recorded per request |
+| `http.write-invalidates` | `host` | How far a write reaches: `host`, `resource`, `none` |
+| `http.read-only-paths` | | Paths that change nothing, whatever the method |
 | `exclude.paths` | `/actuator/**,/oauth/token,/health` | Downstream paths never reported |
 | `baseline.file` | | File of accepted findings; no baseline unless set |
 | `baseline.update` | `false` | Add this run's findings to the file and fail nothing |

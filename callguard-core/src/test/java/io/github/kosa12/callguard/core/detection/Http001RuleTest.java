@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class Http001RuleTest {
 
@@ -60,6 +62,33 @@ class Http001RuleTest {
         assertThat(run(call("GET", "/a", 200, 1), call("OPTIONS", "/a", 200, 1), write, call("GET", "/a", 200, 2))).hasSize(1);
         assertThat(run(call("HEAD", "/h", 200, 1), call("HEAD", "/h", 200, 2))).hasSize(1);
         assertThat(run(call("OPTIONS", "/o", 200, 1), call("OPTIONS", "/o", 200, 2))).isEmpty();
+    }
+
+    private int findings(Http001Rule.WriteScope scope, List<String> readOnly, String readPath, String writePath) {
+        var configured = new Http001Rule(Set.of("GET"), 1, true, List.of(), scope, readOnly);
+        return configured.evaluate(new FlowSnapshot("f", "GET /", null, List.of(call("GET", readPath, 200, 1),
+                call("POST", writePath, 200, 2), call("GET", readPath, 200, 3)), 0)).size();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "/customers/42,         /customers/42,         0",
+            "/customers/42/address, /customers/42,         0",
+            "/customers/42,         /customers/42/address, 0",
+            "/customers/42,         /customers/,           0",
+            "/customers/42,         /,                     0",
+            "/customers/42,         /customers/4,          1",
+            "/customers/42,         /audit-log,            1",
+    })
+    void aResourceScopedWriteOnlyReachesItsOwnBranch(String read, String write, int expected) {
+        assertThat(findings(Http001Rule.WriteScope.RESOURCE, List.of(), read, write)).isEqualTo(expected);
+    }
+
+    @Test
+    void theOtherScopesAndReadOnlyPaths() {
+        assertThat(findings(Http001Rule.WriteScope.HOST, List.of(), "/customers/42", "/audit-log")).isZero();
+        assertThat(findings(Http001Rule.WriteScope.NONE, List.of(), "/customers/42", "/customers/42")).isOne();
+        assertThat(findings(Http001Rule.WriteScope.HOST, List.of("/search/**"), "/customers/42", "/search/x")).isOne();
     }
 
     @Test

@@ -9,7 +9,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -77,7 +76,10 @@ public final class RunReport {
     static String summary(long flows, long calls, int findings) {
         String line = "CallGuard: " + flows + " business flow(s), " + calls + " outgoing HTTP call(s), " + findings + " finding(s).";
         if (flows == 0) {
-            return "WARNING " + line + " No incoming requests were seen, so nothing was checked.";
+            return "WARNING " + line + " No incoming requests were handled in this JVM, so nothing was checked here. "
+                    + "If your tests call an application running as a separate process or container, this JVM cannot see it: "
+                    + "CallGuard must be on that application's classpath, and reports there when it stops. Otherwise check "
+                    + "that your tests send requests to a servlet application started in this JVM.";
         }
         if (calls == 0) {
             return "WARNING " + line + " No outgoing calls were seen, so nothing was checked. If the application does make "

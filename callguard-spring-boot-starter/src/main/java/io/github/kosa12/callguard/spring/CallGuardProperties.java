@@ -1,5 +1,6 @@
 package io.github.kosa12.callguard.spring;
 
+import io.github.kosa12.callguard.core.detection.Http001Rule;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,7 +66,15 @@ public class CallGuardProperties {
         private List<String> ignoredQueryParams = new ArrayList<>();
         /** Most calls recorded per business flow; bounds memory. */
         private int maxInvocationsPerFlow = 1000;
+        /** Which reads a write (POST, PUT, ...) makes legitimate to repeat. */
+        private Http001Rule.WriteScope writeInvalidates = Http001Rule.WriteScope.HOST;
+        /** Ant-style downstream paths that change nothing although they are not called with GET, such as searches. */
+        private List<String> readOnlyPaths = new ArrayList<>();
 
+        public Http001Rule.WriteScope getWriteInvalidates() { return writeInvalidates; }
+        public void setWriteInvalidates(Http001Rule.WriteScope v) { this.writeInvalidates = v; }
+        public List<String> getReadOnlyPaths() { return readOnlyPaths; }
+        public void setReadOnlyPaths(List<String> v) { this.readOnlyPaths = v; }
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public boolean isInstrumentClients() { return instrumentClients; }
