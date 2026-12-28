@@ -1,5 +1,7 @@
 # CallGuard
 
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.kosa12/callguard-parent)](https://mvnrepository.com/artifact/io.github.kosa12/callguard-parent)
+
 Finds redundant downstream HTTP calls in your Spring Boot business logic while your existing integration tests run.
 You add one test dependency. No production code changes, no test changes, no collector or database. CallGuard only
 observes: your calls are never cached, suppressed or altered.
