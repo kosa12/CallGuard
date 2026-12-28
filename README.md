@@ -50,7 +50,7 @@ CallGuard is on Maven Central. Add it to your application:
 <dependency>
     <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-spring-boot-starter</artifactId>
-    <version>0.4.0</version>
+    <version>0.4.1</version>
     <scope>test</scope>
 </dependency>
 ```
