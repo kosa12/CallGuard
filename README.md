@@ -59,7 +59,9 @@ CallGuard is on Maven Central. Add it to your application:
 mvn verify
 ```
 
-Findings are printed to the console and written to `target/callguard/report.json`. The run ends with a summary:
+Findings are printed to the console and written to `target/callguard/`: open `report.html` in a browser, or read
+`report.json` from a script. The HTML report shows a finding hit by several tests once, puts what is not in your
+baseline first, and needs no network or scripts. The run ends with a summary:
 
 ```
 CallGuard: 15 business flow(s), 29 outgoing HTTP call(s), 8 finding(s).
@@ -225,14 +227,15 @@ All properties are optional, and your IDE completes and documents them.
 | `baseline.update` | `false` | Add this run's findings to the file and fail nothing |
 | `reporting.console` | `true` | Print findings and the summary |
 | `reporting.json` | `true` | Write `report.json` |
-| `reporting.output-directory` | `target/callguard` | Where `report.json` goes |
+| `reporting.html` | `true` | Write `report.html` |
+| `reporting.output-directory` | `target/callguard` | Where the reports go |
 
 ## Good to know
 
 - Request headers and bodies are kept only as hashes, and secret-looking query values are masked in reports.
 - For asynchronous servlet requests, checking stops when the first dispatch returns.
 - Test names and FAIL mode need a Spring test.
-- With several Surefire or Failsafe JVMs, the last one to exit writes `report.json`.
+- With several Surefire or Failsafe JVMs, the last one to exit writes the reports.
 - Recording costs about 29 µs per outgoing call in a microbenchmark, and close to nothing outside a request.
 
 ## Examples

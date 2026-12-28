@@ -97,13 +97,17 @@ public class CallGuardProperties {
         private boolean console = true;
         /** Whether report.json is written when the test JVM exits. */
         private boolean json = true;
-        /** Directory for report.json, relative to the working directory of the tests. */
+        /** Whether report.html is written when the test JVM exits. */
+        private boolean html = true;
+        /** Directory for the reports, relative to the working directory of the tests. */
         private String outputDirectory = "target/callguard";
 
         public boolean isConsole() { return console; }
         public void setConsole(boolean console) { this.console = console; }
         public boolean isJson() { return json; }
         public void setJson(boolean json) { this.json = json; }
+        public boolean isHtml() { return html; }
+        public void setHtml(boolean html) { this.html = html; }
         public String getOutputDirectory() { return outputDirectory; }
         public void setOutputDirectory(String outputDirectory) { this.outputDirectory = outputDirectory; }
     }

@@ -87,7 +87,7 @@ class CallGuardAutoConfigurationTest {
     void explicitPackagesAndSilencedReportingAreHonoured() {
         new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(CallGuardAutoConfiguration.class))
                 .withPropertyValues("callguard.base-packages=a.b", "callguard.reporting.json=false",
-                        "callguard.reporting.console=false")
+                        "callguard.reporting.console=false", "callguard.reporting.html=false")
                 .run(context -> {
                     Reporter console = context.getBean("callGuardConsoleReporter", Reporter.class);
                     assertThat(console).isNotInstanceOf(ConsoleReporter.class);

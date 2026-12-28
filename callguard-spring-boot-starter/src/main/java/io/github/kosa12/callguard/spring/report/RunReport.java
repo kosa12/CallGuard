@@ -1,6 +1,7 @@
 package io.github.kosa12.callguard.spring.report;
 
 import io.github.kosa12.callguard.core.report.Baseline;
+import io.github.kosa12.callguard.core.report.HtmlReport;
 import io.github.kosa12.callguard.core.report.JsonReport;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.io.IOException;
@@ -16,12 +17,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * One JSON report per JVM. Test suites create several (cached) Spring contexts, each with its own collector; this
+ * One JSON and one HTML report per JVM. Test suites create several (cached) Spring contexts, each with its own collector; this
  * merges them all at JVM exit so a later context never overwrites an earlier one.
  */
 public final class RunReport {
 
     private static final Map<Path, List<ReportCollector>> COLLECTORS = new ConcurrentHashMap<>();
+    private static final Map<Path, List<ReportCollector>> PAGES = new ConcurrentHashMap<>();
     private static final List<ReportCollector> SUMMARIZED = new CopyOnWriteArrayList<>();
     private static final Map<Path, List<ReportCollector>> BASELINES = new ConcurrentHashMap<>();
     private static final AtomicBoolean HOOK = new AtomicBoolean();
@@ -37,6 +39,12 @@ public final class RunReport {
         if (console) {
             SUMMARIZED.add(collector);
         }
+        writeAtExit();
+    }
+
+    /** At JVM exit, include what this collector found in {@code report.html}. */
+    public static void registerHtml(ReportCollector collector, Path directory) {
+        PAGES.computeIfAbsent(directory.toAbsolutePath(), d -> new CopyOnWriteArrayList<>()).add(collector);
         writeAtExit();
     }
 
@@ -79,7 +87,7 @@ public final class RunReport {
         return line;
     }
 
-    /** Writes {@code report.json} for every registered output directory, and baselines being updated. Also callable from tests. */
+    /** Writes the reports for every registered output directory, and baselines being updated. Also callable from tests. */
     public static void writeAll() {
         BASELINES.forEach((file, collectors) -> {
             try {
@@ -88,23 +96,33 @@ public final class RunReport {
                 throw new UncheckedIOException("CallGuard could not write " + file, e);
             }
         });
-        COLLECTORS.forEach((dir, collectors) -> {
-            long flows = 0;
-            long calls = 0;
-            List<Violation> violations = new ArrayList<>();
-            for (ReportCollector c : collectors) {
-                flows += c.flows();
-                calls += c.calls();
-                violations.addAll(c.violations());
-            }
-            try {
-                Files.createDirectories(dir);
-                Path tmp = Files.createTempFile(dir, "report", ".tmp");
-                Files.writeString(tmp, JsonReport.render(flows, calls, violations));
-                Files.move(tmp, dir.resolve("report.json"), StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
-                throw new UncheckedIOException("CallGuard could not write " + dir.resolve("report.json"), e);
-            }
-        });
+        COLLECTORS.forEach((dir, collectors) -> write(dir.resolve("report.json"),
+                JsonReport.render(flows(collectors), calls(collectors), violations(collectors))));
+        PAGES.forEach((dir, collectors) -> write(dir.resolve("report.html"),
+                HtmlReport.render(flows(collectors), calls(collectors), violations(collectors),
+                        v -> collectors.stream().anyMatch(c -> c.isAccepted(v)))));
+    }
+
+    private static long flows(List<ReportCollector> collectors) {
+        return collectors.stream().mapToLong(ReportCollector::flows).sum();
+    }
+
+    private static long calls(List<ReportCollector> collectors) {
+        return collectors.stream().mapToLong(ReportCollector::calls).sum();
+    }
+
+    private static List<Violation> violations(List<ReportCollector> collectors) {
+        return collectors.stream().flatMap(c -> c.violations().stream()).toList();
+    }
+
+    private static void write(Path file, String content) {
+        try {
+            Files.createDirectories(file.getParent());
+            Path tmp = Files.createTempFile(file.getParent(), "report", ".tmp");
+            Files.writeString(tmp, content);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException("CallGuard could not write " + file, e);
+        }
     }
 }

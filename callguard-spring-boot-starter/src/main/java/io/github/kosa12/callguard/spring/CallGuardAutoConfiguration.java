@@ -104,6 +104,9 @@ public class CallGuardAutoConfiguration {
         var reporting = p.getReporting();
         RunReport.register(collector, reporting.isJson() ? java.nio.file.Path.of(reporting.getOutputDirectory()) : null,
                 reporting.isConsole());
+        if (reporting.isHtml()) {
+            RunReport.registerHtml(collector, java.nio.file.Path.of(reporting.getOutputDirectory()));
+        }
         return collector;
     }
 
