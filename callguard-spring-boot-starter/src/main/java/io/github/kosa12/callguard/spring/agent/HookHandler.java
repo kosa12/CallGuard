@@ -7,6 +7,9 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import reactor.core.publisher.Mono;
 
 /**
  * Receives what the rewritten clients report. The rewriting is JVM-wide, so every application context registers its
@@ -40,6 +43,16 @@ final class HookHandler {
         }
         Layers.push();
         return new Token(adapter, call);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Object observe(Object request, Object publisher) {
+        try {
+            return WebClientCalls.observe(RECORDERS, (ClientRequest) request, (Mono<ClientResponse>) publisher);
+        } catch (RuntimeException | LinkageError e) {
+            log.warn("CallGuard could not watch a WebClient request; the call itself was not affected", e);
+            return publisher;
+        }
     }
 
     static void exit(Object[] outcome) {

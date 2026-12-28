@@ -32,6 +32,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.http.HttpMethod;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import reactor.core.publisher.Mono;
 
 /** Real calls through the rewritten clients, including the ways they can fail. */
 class ClientInstrumentationTest {
@@ -170,6 +177,66 @@ class ClientInstrumentationTest {
         assertThat(recorded(() -> {
             try (var client = org.apache.http.impl.client.HttpClients.createDefault()) {
                 client.execute(org.apache.http.HttpHost.create(url), new org.apache.http.message.BasicHttpRequest("GET", "/a b"));
+            }
+        })).isEmpty();
+    }
+
+    @Test
+    void webClientRequestsAreRecordedWithStatusCookiesAndFailures() {
+        var calls = recorded(() -> WebClient.create(url).get().uri("/w").cookie("session", "a").retrieve().toBodilessEntity().block());
+        assertThat(calls).singleElement().satisfies(call -> {
+            assertThat(call.url()).isEqualTo(url + "/w");
+            assertThat(call.status()).isEqualTo(200);
+        });
+        var other = recorded(() -> WebClient.create(url).get().uri("/w").cookie("session", "b").retrieve().toBodilessEntity().block());
+        assertThat(other.getFirst().fingerprint()).isNotEqualTo(calls.getFirst().fingerprint());
+
+        assertThat(recorded(() -> WebClient.create(deadUrl).get().retrieve().toBodilessEntity().block()))
+                .singleElement().extracting(Invocation::error).isEqualTo("WebClientRequestException");
+    }
+
+    @Test
+    void anAbandonedWebClientRequestIsRecordedAsCancelled() {
+        WebClient never = WebClient.builder().clientConnector((method, uri, callback) -> Mono.never()).build();
+        assertThat(recorded(() -> never.get().uri(url).retrieve().toBodilessEntity().block(Duration.ofMillis(50))))
+                .singleElement().extracting(Invocation::error).isEqualTo("Cancelled");
+    }
+
+    @Test
+    void aWebClientRequestThatCannotBeObservedIsReturnedUntouched() {
+        Object publisher = Mono.empty();
+        assertThat(HookHandler.observe("not a request", publisher)).isSameAs(publisher);
+
+        ClientRequest unreadable = ClientRequest.create(HttpMethod.GET, URI.create("/no-host")).build();
+        assertThat(recorded(() -> WebClientCalls.observe(HookHandler.RECORDERS, unreadable, Mono.empty()).block())).hasSize(0);
+    }
+
+    @Test
+    void aFailureInsideTheWebClientPipelineNeverReachesTheApplication() {
+        // no request to read: the publisher still works
+        assertThat(WebClientCalls.observe(HookHandler.RECORDERS, null, Mono.empty()).block()).isNull();
+
+        var done = new AtomicBoolean();
+        var completions = new AtomicInteger();
+        HttpCallRecorder.Call broken = (status, error) -> {
+            completions.incrementAndGet();
+            throw new IllegalStateException("recording bug");
+        };
+        assertThatCode(() -> {
+            WebClientCalls.complete(done, broken, null, "first");
+            WebClientCalls.complete(done, broken, null, "second"); // e.g. a cancel after the response
+        }).doesNotThrowAnyException();
+        assertThat(completions).hasValue(1);
+    }
+
+    @Test
+    void aWebClientRequestInsideAnAlreadyRecordedCallIsNotRecordedAgain() {
+        assertThat(recorded(() -> {
+            Layers.push();
+            try {
+                WebClient.create(url).get().retrieve().toBodilessEntity().block();
+            } finally {
+                Layers.pop();
             }
         })).isEmpty();
     }

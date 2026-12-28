@@ -10,7 +10,7 @@ import java.util.Objects;
 public final class StackCapture {
 
     private static final List<String> INFRA = List.of("java.", "javax.", "jakarta.", "jdk.", "sun.", "com.sun.",
-            "org.springframework.", "org.apache.", "org.junit.", "org.eclipse.", "io.github.kosa12.callguard.");
+            "org.springframework.", "reactor.", "io.netty.", "org.apache.", "org.junit.", "org.eclipse.", "io.github.kosa12.callguard.");
 
     private final List<String> basePackages;
 

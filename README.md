@@ -146,6 +146,8 @@ Watched, however the client is created (injected, `new`, a static factory, a fie
 - `RestTemplate`
 - Apache HttpClient 4, and 5 with its classic (blocking) API
 - JDK `java.net.http.HttpClient`, both `send` and `sendAsync`
+- `WebClient`, when the request is subscribed on the request thread: `.block()`, `Mono.zip`, `Mono.when`. **Not** a
+  request chained after another one, as in `first.flatMap(x -> second)`
 - Libraries that run on one of these, such as Feign configured with Apache HttpClient
 
 **Not** watched:
@@ -153,7 +155,6 @@ Watched, however the client is created (injected, `new`, a static factory, a fie
 - Apache async clients (`HttpAsyncClient`)
 - `HttpURLConnection` used directly
 - OkHttp
-- `WebClient` on its default Reactor Netty connector
 - Calls on other threads (`@Async`, executors, `CompletableFuture.supplyAsync`, parallel streams)
 - Calls outside an incoming request (scheduled jobs, startup code, your tests' own calls)
 - Retries made inside an HTTP client
@@ -180,7 +181,7 @@ Add the same to `maven-failsafe-plugin` if you use it. If something else already
 `@{argLine} -XX:+EnableDynamicAgentLoading`.
 
 To do without the agent, set `callguard.http.instrument-clients=false`; only clients built from Spring's builders or
-declared as beans are then watched. The same applies if your JVM refuses the agent, and CallGuard logs a warning.
+declared as beans are then watched (`WebClient` is not watched at all without the agent). The same applies if your JVM refuses the agent, and CallGuard logs a warning.
 
 ## Parallel tests
 

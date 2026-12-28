@@ -13,12 +13,20 @@ public final class CallGuardHook {
     public static volatile BiFunction<Object, Object[], Object> onEnter;
     public static volatile Consumer<Object[]> onExit;
 
+    public static volatile BiFunction<Object, Object, Object> onPublisher;
+
     private CallGuardHook() {
     }
 
     public static Object enter(Object client, Object[] arguments) {
         BiFunction<Object, Object[], Object> handler = onEnter;
         return handler == null ? null : handler.apply(client, arguments);
+    }
+
+    /** For clients that only send when subscribed: returns the publisher to use in place of {@code publisher}. */
+    public static Object observe(Object request, Object publisher) {
+        BiFunction<Object, Object, Object> handler = onPublisher;
+        return handler == null ? publisher : handler.apply(request, publisher);
     }
 
     public static void exit(Object token, Object result, Throwable failure) {

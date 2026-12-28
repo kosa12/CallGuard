@@ -41,6 +41,12 @@
             <artifactId>httpclient</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- only read when the application uses WebClient -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webflux</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <!-- The application supplies these; CallGuard only hooks into them when present. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

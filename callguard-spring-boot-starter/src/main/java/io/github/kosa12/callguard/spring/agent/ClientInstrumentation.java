@@ -30,7 +30,7 @@ import org.apache.commons.logging.LogFactory;
 
 /**
  * Rewrites the HTTP clients themselves, so that they are watched however they were created: Spring's request classes
- * (every RestTemplate and RestClient), Apache HttpClient 4 and 5 and the JDK HttpClient. The rewriting happens once per JVM
+ * (every RestTemplate and RestClient), WebClient, Apache HttpClient 4 and 5 and the JDK HttpClient. The rewriting happens once per JVM
  * and stays; each application context only registers and unregisters its recorder.
  */
 public final class ClientInstrumentation implements AutoCloseable {
@@ -38,7 +38,7 @@ public final class ClientInstrumentation implements AutoCloseable {
     private static final String HOOK = "io.github.kosa12.callguard.hook.CallGuardHook";
     private static final Log log = LogFactory.getLog(ClientInstrumentation.class);
     private static final List<String> CLIENT_PACKAGES =
-            List.of("org.springframework.http.client.", "org.apache.hc.", "org.apache.http.",
+            List.of("org.springframework.http.client.", "org.springframework.web.reactive.", "org.apache.hc.", "org.apache.http.",
             "jdk.internal.net.http.");
     private static boolean installed;
 
@@ -83,6 +83,8 @@ public final class ClientInstrumentation implements AutoCloseable {
         hook.getField("onEnter").set(null, (java.util.function.BiFunction<Object, Object[], Object>) HookHandler::enter);
         hook.getField("onExit").set(null, (java.util.function.Consumer<Object[]>) HookHandler::exit);
 
+        hook.getField("onPublisher").set(null, (java.util.function.BiFunction<Object, Object, Object>) HookHandler::observe);
+
         new AgentBuilder.Default()
                 .disableClassFormatChanges()
                 .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
@@ -95,6 +97,9 @@ public final class ClientInstrumentation implements AutoCloseable {
                 .transform(advise(named("doExecute").and(takesArguments(3)).and(not(isAbstract()))))
                 .type(hasSuperType(named("org.apache.http.impl.client.CloseableHttpClient")))
                 .transform(advise(named("doExecute").and(takesArguments(3)).and(not(isAbstract()))))
+                .type(named("org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction"))
+                .transform((builder, type, loader, module, domain) ->
+                        builder.visit(Advice.to(PublisherAdvice.class).on(named("exchange").and(takesArguments(1)))))
                 .type(named("jdk.internal.net.http.HttpClientFacade"))
                 .transform(advise(namedOneOf("send", "sendAsync")))
                 .installOn(instrumentation);

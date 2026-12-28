@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 /** NOT WATCHED. Each endpoint makes the same redundant call, and CallGuard reports nothing. */
 @RestController
@@ -32,6 +34,16 @@ public class UnwatchedClientsDemo {
         Supplier<String> fetch = () -> springClient.get().uri(url).retrieve().body(String.class);
         CompletableFuture.supplyAsync(fetch).join();
         return CompletableFuture.supplyAsync(fetch).join();
+    }
+
+    /**
+     * The first {@code WebClient} request is recorded. The second is not: {@code flatMap} subscribes it on a network
+     * thread, after the first response arrives.
+     */
+    @GetMapping("/web-client-chain")
+    String webClientChain() {
+        Mono<String> fetch = WebClient.create().get().uri(url).retrieve().bodyToMono(String.class);
+        return fetch.flatMap(first -> fetch).block();
     }
 
     /** {@code HttpURLConnection} used directly. (Spring clients that use it underneath are watched.) */
