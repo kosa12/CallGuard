@@ -98,6 +98,8 @@ class BaselineTest {
     void addingWritesEachNewFindingOnceAndKeepsWhatWasThere(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("nested/baseline.txt");
         Baseline.add(file, List.of(customer("1", "1", 1), customer("2", "2", 2)));
+        Path ordinary = Files.writeString(dir.resolve("ordinary"), "");
+        assertThat(Files.getPosixFilePermissions(file)).isEqualTo(Files.getPosixFilePermissions(ordinary));
         assertThat(Files.readAllLines(file)).filteredOn(l -> !l.startsWith("#"))
                 .containsExactly("HTTP001 | GET /carts/{id} | GET http://localhost/customers/{id}");
 

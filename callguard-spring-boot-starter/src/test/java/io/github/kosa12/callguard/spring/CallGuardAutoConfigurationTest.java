@@ -5,10 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.core.io.ByteArrayResource;
 import io.github.kosa12.callguard.core.model.Violation;
 import io.github.kosa12.callguard.core.record.StackCapture;
 import io.github.kosa12.callguard.core.report.ConsoleReporter;
@@ -90,6 +94,21 @@ class CallGuardAutoConfigurationTest {
         withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.file=" + dir.resolve("typo"));
         // nothing to write to: warned about, not fatal
         withReportCollector(c -> assertThat(c.isAccepted(finding)).isFalse(), "callguard.baseline.update=true");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"mode: OFF,false", "mode: 'off',false", "mode: WARN,true", "enabled: off,false", "enabled: \"no\",false",
+            "enabled: true,true", "http.enabled: \"off\",false", "base-packages: a.b,true"})
+    void theOffSwitchesWorkHoweverYamlSpellsThem(String yaml, boolean on) throws Exception {
+        var source = new YamlPropertySourceLoader().load("test", new ByteArrayResource(("callguard." + yaml).getBytes())).getFirst();
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(CallGuardAutoConfiguration.class))
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(source))
+                .withPropertyValues("callguard.http.instrument-clients=false", "callguard.reporting.json=false",
+                        "callguard.reporting.html=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.containsBean("callGuardFilter")).isEqualTo(on);
+                });
     }
 
     @Test
