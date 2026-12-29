@@ -34,7 +34,7 @@ Confidence: HIGH
 
 ## Requirements
 
-- Java 25 or newer
+- Java 21 or newer
 - Spring Boot 4.0, 4.1 or 4.2 (3.5 and older are not supported)
 - A servlet web application
 - Integration tests that start the Spring context and send requests to your application (`@SpringBootTest` with a real

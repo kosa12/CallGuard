@@ -12,9 +12,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false # one unsupported version says nothing about the others
+      fail-fast: false # one broken combination says nothing about the others
       matrix:
         # the versions the README promises
+        java: [21, 25]
         spring-boot: ['4.0.11', '4.1.4', '4.2.1']
     steps:
       - uses: actions/checkout@v7
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 25
+          java-version: ${{ matrix.java }}
           cache: maven
 
       - run: mvn -B verify -Dspring-boot.version=${{ matrix.spring-boot }}
