@@ -154,8 +154,9 @@ A finding means "potentially redundant", not proven. If a repeated call is inten
 - allow more identical calls per request: `callguard.http.max-occurrences=2`;
 - if a header makes the requests different, name it: `callguard.http.fingerprint-headers=X-Region`.
 
-Already handled for you: a failed call followed by a retry is not counted, and a write (POST, PUT, ...) between two
-reads makes the second read legitimate.
+Already handled for you: a failed call followed by a retry is not counted, a write (POST, PUT, ...) between two reads
+makes the second read legitimate, and a call that your own `RestClient` or `RestTemplate` interceptor answers from a cache
+is not counted (this needs [the agent](#the-java-agent)).
 
 ### Writes
 
@@ -207,6 +208,9 @@ Watched, however the client is created (injected, `new`, a static factory, a fie
 - Calls on other threads (`@Async`, executors, `CompletableFuture.supplyAsync`, parallel streams)
 - Calls outside an incoming request (scheduled jobs, startup code, your tests' own calls)
 - Retries made inside an HTTP client
+
+A GET with a body is only compared with others when the client is a `RestClient` or `RestTemplate` built by Spring or
+declared as a bean. From other clients it is counted but never reported, because CallGuard does not read its body.
 
 ### The Java agent
 
