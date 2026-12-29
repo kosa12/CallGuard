@@ -177,6 +177,15 @@ class ScenarioTest extends ShopTestSupport {
         assertThat(scenarios.customTemplate().getInterceptors()).filteredOn(CallGuardInterceptor.class::isInstance).hasSize(1);
     }
 
+    @Test
+    void aCallAnsweredFromTheApplicationsOwnCacheIsNotCounted() {
+        call("/scenario/cached-by-interceptor");
+        awaitFlows(1);
+        Downstream.SERVER.verify(1, getRequestedFor(urlEqualTo("/customers/42")));
+        assertThat(collector.calls()).isEqualTo(1);
+        assertThat(collector.violations()).isEmpty();
+    }
+
     // 16 (default exclusion list contains /health)
     @Test
     void excludedPathsAreNotReported() {

@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -146,6 +147,22 @@ class ScenarioController {
     String apacheTemplate() {
         apacheTemplate.getForObject(baseUrl + "/customers/42", String.class);
         apacheTemplate.getForObject(baseUrl + "/customers/42", String.class);
+        return "ok";
+    }
+
+    @GetMapping("/cached-by-interceptor")
+    String cachedByInterceptor() {
+        byte[][] saved = new byte[1][];
+        RestClient caching = http.mutate().requestInterceptor((request, body, execution) -> {
+            if (saved[0] == null) {
+                try (var response = execution.execute(request, body)) {
+                    saved[0] = response.getBody().readAllBytes();
+                }
+            }
+            return new MockClientHttpResponse(saved[0], 200);
+        }).build();
+        caching.get().uri("/customers/42").retrieve().body(byte[].class);
+        caching.get().uri("/customers/42").retrieve().body(byte[].class);
         return "ok";
     }
 

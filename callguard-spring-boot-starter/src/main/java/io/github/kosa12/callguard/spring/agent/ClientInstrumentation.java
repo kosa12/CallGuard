@@ -64,6 +64,11 @@ public final class ClientInstrumentation implements AutoCloseable {
         return new ClientInstrumentation(recorder);
     }
 
+    /** Whether the rewritten clients report to this recorder, so that a request they did not see was never sent. */
+    public static boolean watches(HttpCallRecorder recorder) {
+        return HookHandler.RECORDERS.contains(recorder);
+    }
+
     @FunctionalInterface
     interface Installer {
         void install() throws Exception;
@@ -92,8 +97,8 @@ public final class ClientInstrumentation implements AutoCloseable {
                 .ignore(nameStartsWith("net.bytebuddy."))
                 .with(new FailureLog())
                 .assureReadEdgeFromAndTo(instrumentation, hook) // the JDK's http module must be able to call the hook
-                .type(named("org.springframework.http.client.AbstractClientHttpRequest"))
-                .transform(advise(named("execute").and(takesArguments(0))))
+                .type(hasSuperType(named("org.springframework.http.client.ClientHttpRequest"))) // also mocks and custom ones
+                .transform(advise(named("execute").and(takesArguments(0)).and(not(isAbstract()))))
                 .type(hasSuperType(named("org.apache.hc.client5.http.impl.classic.CloseableHttpClient")))
                 .transform(advise(named("doExecute").and(takesArguments(3)).and(not(isAbstract()))))
                 .type(hasSuperType(named("org.apache.http.impl.client.CloseableHttpClient")))

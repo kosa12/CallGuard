@@ -1,5 +1,6 @@
 package io.github.kosa12.callguard.spring.web;
 
+import io.github.kosa12.callguard.spring.agent.ClientInstrumentation;
 import io.github.kosa12.callguard.spring.agent.Layers;
 import io.github.kosa12.callguard.spring.test.CurrentTest;
 import java.io.IOException;
@@ -34,10 +35,14 @@ public final class CallGuardInterceptor implements ClientHttpRequestInterceptor 
             }
             return execution.execute(request, body);
         }
+        int sentBefore = Layers.sent();
         Layers.push(); // the HTTP library underneath must not record this call again
         try {
             ClientHttpResponse response = execution.execute(request, body);
-            call.complete(response.getStatusCode().value(), null);
+            // an interceptor after this one may have answered from a cache; without the agent there is no telling
+            if (Layers.sent() != sentBefore || !ClientInstrumentation.watches(calls)) {
+                call.complete(response.getStatusCode().value(), null);
+            }
             return response;
         } catch (IOException | RuntimeException e) {
             call.complete(null, e.getClass().getSimpleName());

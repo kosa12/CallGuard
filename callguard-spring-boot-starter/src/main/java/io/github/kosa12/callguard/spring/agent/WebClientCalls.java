@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import reactor.core.publisher.Mono;
@@ -49,7 +50,8 @@ final class WebClientCalls {
             if (!cookies.isEmpty()) {
                 headers.put(HttpHeaders.COOKIE, cookies);
             }
-            return ClientAdapter.begin(recorders, request.method().name(), request.url(), headers);
+            return ClientAdapter.begin(recorders, request.method().name(), request.url(), headers,
+                    request.body() != BodyInserters.empty()); // a shared instance, and the default
         } catch (RuntimeException e) {
             log.warn("CallGuard could not read an outgoing request; the call itself was not affected", e);
             return null;
