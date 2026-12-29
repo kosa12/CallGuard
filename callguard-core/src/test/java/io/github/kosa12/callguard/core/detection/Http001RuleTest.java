@@ -1,6 +1,7 @@
 package io.github.kosa12.callguard.core.detection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kosa12.callguard.core.model.FlowSnapshot;
 import io.github.kosa12.callguard.core.model.Frame;
@@ -27,6 +28,13 @@ class Http001RuleTest {
 
     private List<Violation> run(Invocation... calls) {
         return rule.evaluate(new FlowSnapshot("f", "POST /orders", null, List.of(calls), 0));
+    }
+
+    @Test
+    void onlyReadsCanBeCheckedForRepetition() {
+        new Http001Rule(Set.of("get", "HEAD", "OPTIONS"), 1, true, List.of());
+        assertThatThrownBy(() -> new Http001Rule(Set.of("GET", "POST"), 1, true, List.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("callguard.http.methods", "POST");
     }
 
     @Test

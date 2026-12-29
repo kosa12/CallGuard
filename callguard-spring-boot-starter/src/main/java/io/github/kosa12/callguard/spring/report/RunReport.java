@@ -7,18 +7,19 @@ import io.github.kosa12.callguard.core.model.Violation;
 import io.github.kosa12.callguard.core.model.Frame;
 import io.github.kosa12.callguard.core.report.SourcePages;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * One JSON and one HTML report per JVM. Test suites create several (cached) Spring contexts, each with its own collector; this
@@ -99,19 +100,17 @@ public final class RunReport {
         return line;
     }
 
-    /** Writes the reports for every registered output directory, and baselines being updated. Also callable from tests. */
+    /**
+     * Writes the reports for every registered output directory, and baselines being updated. A file that cannot be
+     * written is reported on the console and does not keep the others from being written. Also callable from tests.
+     */
     public static void writeAll() {
-        BASELINES.forEach((file, collectors) -> {
-            try {
-                Baseline.add(file, collectors.stream().flatMap(c -> c.distinctFindings().stream()).toList());
-            } catch (IOException e) {
-                throw new UncheckedIOException("CallGuard could not write " + file, e);
-            }
-        });
+        BASELINES.forEach((file, collectors) -> attempt(file, () ->
+                Baseline.add(file, collectors.stream().flatMap(c -> c.distinctFindings().stream()).toList())));
         COLLECTORS.forEach((dir, collectors) -> write(dir.resolve("report.json"),
-                JsonReport.render(flows(collectors), calls(collectors), violations(collectors))));
+                () -> JsonReport.render(flows(collectors), calls(collectors), violations(collectors))));
         PAGES.forEach((dir, collectors) -> write(dir.resolve("report.html"),
-                HtmlReport.render(flows(collectors), calls(collectors), violations(collectors),
+                () -> HtmlReport.render(flows(collectors), calls(collectors), violations(collectors),
                         v -> collectors.stream().anyMatch(c -> c.isAccepted(v)),
                         sources(dir, violations(collectors)))));
     }
@@ -138,14 +137,26 @@ public final class RunReport {
         return collectors.stream().flatMap(c -> c.violations().stream()).toList();
     }
 
-    private static void write(Path file, String content) {
-        try {
+    private static void write(Path file, Supplier<String> content) {
+        attempt(file, () -> {
             Files.createDirectories(file.getParent());
-            Path tmp = Files.createTempFile(file.getParent(), "report", ".tmp");
-            Files.writeString(tmp, content);
+            // not createTempFile: it makes files only their owner can read, and the report would stay that way
+            Path tmp = file.resolveSibling("report" + UUID.randomUUID() + ".tmp");
+            Files.writeString(tmp, content.get());
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new UncheckedIOException("CallGuard could not write " + file, e);
+        });
+    }
+
+    @FunctionalInterface
+    private interface Writing {
+        void run() throws IOException;
+    }
+
+    private static void attempt(Path file, Writing writing) {
+        try {
+            writing.run();
+        } catch (IOException | RuntimeException e) {
+            System.err.println("CallGuard could not write " + file + ": " + e);
         }
     }
 }

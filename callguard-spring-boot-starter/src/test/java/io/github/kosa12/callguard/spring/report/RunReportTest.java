@@ -2,9 +2,6 @@ package io.github.kosa12.callguard.spring.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -12,17 +9,31 @@ import org.junit.jupiter.api.Test;
 class RunReportTest {
 
     @Test
-    void writesOnlyWhereAskedAndSaysWhenItCannot() throws Exception {
+    void oneFileThatCannotBeWrittenDoesNotStopTheOthers(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path blocker = Files.writeString(dir.resolve("blocker"), "a file where a directory should be");
         RunReport.register(new ReportCollector(), null, false);
-        Path blocker = Path.of("target", "not-a-directory");
-        Files.createDirectories(blocker.getParent());
-        Files.writeString(blocker, "a file where a directory should be");
+        RunReport.updateBaseline(new ReportCollector(), blocker.resolve("baseline.txt"));
         RunReport.register(new ReportCollector(), blocker, true);
+        RunReport.register(new ReportCollector(), dir.resolve("out"), true);
+        var original = System.err;
+        var printed = new java.io.ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(printed));
         try {
-            assertThatThrownBy(RunReport::writeAll).isInstanceOf(UncheckedIOException.class).hasMessageContaining("could not write");
+            RunReport.writeAll();
         } finally {
-            Files.delete(blocker); // so that the shutdown hook can write normally
+            System.setErr(original);
+            for (String name : java.util.List.of("BASELINES", "COLLECTORS")) { // the directory is about to be deleted
+                var field = RunReport.class.getDeclaredField(name);
+                field.setAccessible(true);
+                ((java.util.Map<?, ?>) field.get(null)).clear();
+            }
         }
+        assertThat(printed.toString()).contains("could not write " + blocker.resolve("baseline.txt"),
+                "could not write " + blocker.resolve("report.json"));
+        assertThat(dir.resolve("out").toFile().list()).containsExactly("report.json");
+        // readable by whoever may read any other file here, such as a CI job running as another user
+        assertThat(Files.getPosixFilePermissions(dir.resolve("out/report.json")))
+                .isEqualTo(Files.getPosixFilePermissions(blocker));
     }
 
     @Test
@@ -39,22 +50,6 @@ class RunReportTest {
             System.setOut(original);
         }
         assertThat(printed.toString()).isEmpty();
-    }
-
-    @Test
-    void saysWhenABaselineCannotBeWritten() throws Exception {
-        Path blocker = Path.of("target", "not-a-directory-either");
-        Files.createDirectories(blocker.getParent());
-        Files.writeString(blocker, "a file where a directory should be");
-        RunReport.updateBaseline(new ReportCollector(), blocker.resolve("baseline.txt"));
-        try {
-            assertThatThrownBy(RunReport::writeAll).isInstanceOf(UncheckedIOException.class).hasMessageContaining("could not write");
-        } finally {
-            var field = RunReport.class.getDeclaredField("BASELINES");
-            field.setAccessible(true);
-            ((java.util.Map<?, ?>) field.get(null)).clear(); // so that the shutdown hook can write normally
-            Files.delete(blocker);
-        }
     }
 
     @Test

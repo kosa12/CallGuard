@@ -25,6 +25,15 @@ class ConsoleReporterTest {
     }
 
     @Test
+    void aCustomRuleMayReportFewerThanTwoCalls() {
+        Invocation call = new Invocation("i", "f", "GET", "http", "h", 80, "/p", "", "fp", 200, 1, Instant.EPOCH, List.of(A), null);
+        for (List<Invocation> calls : List.of(List.<Invocation>of(), List.of(call))) {
+            assertThat(ConsoleReporter.format(new Violation("MY1", "title", new FlowSnapshot("f", "GET /x", null, calls, 0),
+                    "something", calls, 0, 0, Violation.Confidence.HIGH, "fix it"))).contains("MY1", "fix it");
+        }
+    }
+
+    @Test
     void printsEveryInvocationWithOrdinalAndTestName() {
         Invocation call = new Invocation("i", "f", "GET", "http", "h", 80, "/p", "", "fp", 200, 1, Instant.EPOCH, List.of(A), null);
         List<Invocation> calls = List.of(call, call, call, call);

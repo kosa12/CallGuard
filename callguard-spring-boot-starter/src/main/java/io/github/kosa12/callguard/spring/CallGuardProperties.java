@@ -54,7 +54,7 @@ public class CallGuardProperties {
         private boolean enabled = true;
         /** Also watch hand-made, Apache and JDK HTTP clients, using a Java agent attached when the tests start. */
         private boolean instrumentClients = true;
-        /** HTTP methods checked for repeated equivalent requests. */
+        /** HTTP methods checked for repeated equivalent requests: any of GET, HEAD and OPTIONS. */
         private List<String> methods = new ArrayList<>(List.of("GET", "HEAD"));
         /** How many equivalent requests one business flow may make before it is reported. */
         private int maxOccurrences = 1;

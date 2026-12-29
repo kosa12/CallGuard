@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -81,7 +82,8 @@ public final class Baseline {
                 .collect(Collectors.toCollection(TreeSet::new)));
         Path directory = file.toAbsolutePath().getParent();
         Files.createDirectories(directory);
-        Path temporary = Files.createTempFile(directory, "baseline", ".tmp");
+        // not createTempFile: it makes files only their owner can read, and the baseline would stay that way
+        Path temporary = directory.resolve("baseline" + UUID.randomUUID() + ".tmp");
         Files.write(temporary, lines, StandardCharsets.UTF_8);
         Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
     }

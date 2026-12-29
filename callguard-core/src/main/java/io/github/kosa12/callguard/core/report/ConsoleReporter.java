@@ -37,7 +37,9 @@ public final class ConsoleReporter implements Reporter {
             inv.stack().forEach(f -> sb.append("  ").append(f).append('\n'));
             sb.append('\n');
         }
-        sb.append(divergence(v.invocations().get(0).stack(), v.invocations().get(1).stack())).append("\n\n");
+        if (v.invocations().size() > 1) { // a custom rule may report fewer calls, or none
+            sb.append(divergence(v.invocations().get(0).stack(), v.invocations().get(1).stack())).append("\n\n");
+        }
         sb.append("Confidence: ").append(v.confidence()).append("\n\n");
         sb.append("Recommendation:\n  ").append(v.recommendation()).append('\n');
         return sb.toString();

@@ -2,6 +2,7 @@ package io.github.kosa12.callguard.core.report;
 
 import io.github.kosa12.callguard.core.model.Frame;
 import io.github.kosa12.callguard.core.model.Violation;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -20,7 +21,7 @@ public final class JsonReport {
                 .comparing((Violation v) -> v.flow().testName() == null ? "" : v.flow().testName())
                 .thenComparing(v -> v.flow().entryPoint())
                 .thenComparing(Violation::request)
-                .thenComparing(v -> v.invocations().getFirst().start())).toList();
+                .thenComparing(v -> v.invocations().isEmpty() ? Instant.EPOCH : v.invocations().getFirst().start())).toList();
 
         Map<String, Integer> byRule = new TreeMap<>();
         Map<String, Integer> byEntry = new TreeMap<>();

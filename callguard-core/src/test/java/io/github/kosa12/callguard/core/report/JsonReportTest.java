@@ -48,6 +48,13 @@ class JsonReportTest {
     }
 
     @Test
+    void customFindingsWithoutCallsCanTie() {
+        Violation v = new Violation("MY1", "t", new FlowSnapshot("f", "GET /x", "T", List.of(), 0), "something", List.of(), 0, 0,
+                Violation.Confidence.HIGH, "r");
+        assertThat(JsonReport.render(1, 0, List.of(v, v))).contains("\"MY1\": 2");
+    }
+
+    @Test
     void emptyRunIsValid() {
         assertThat(JsonReport.render(0, 0, List.of())).contains("\"violations\": []", "\"violationsByRule\": {}");
     }

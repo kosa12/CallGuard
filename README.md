@@ -263,7 +263,7 @@ All properties are optional, and your IDE completes and documents them.
 | `base-packages` | your `@SpringBootApplication` package | Packages shown in call paths |
 | `http.enabled` | `true` | Check outgoing HTTP calls |
 | `http.instrument-clients` | `true` | Use the Java agent |
-| `http.methods` | `GET,HEAD` | Methods checked for repetition |
+| `http.methods` | `GET,HEAD` | Methods checked for repetition: any of `GET`, `HEAD`, `OPTIONS` |
 | `http.max-occurrences` | `1` | Allowed identical calls per request |
 | `http.ignore-failed-requests` | `true` | Failed calls do not count |
 | `http.fingerprint-headers` | | Extra headers that make requests different (`Authorization`, `Cookie`, tenant and `Accept*` always do) |

@@ -35,6 +35,9 @@ public final class Http001Rule implements DetectionRule {
         NONE
     }
 
+    /** Everything else counts as a write, so repeating it is never reported. */
+    private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
+
     private final WriteScope writeScope;
     private final List<Pattern> readOnly;
     private final Set<String> methods;
@@ -51,6 +54,10 @@ public final class Http001Rule implements DetectionRule {
         this.writeScope = writeScope;
         this.readOnly = readOnlyPaths.stream().map(Http001Rule::glob).toList();
         this.methods = methods.stream().map(m -> m.toUpperCase(Locale.ROOT)).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (!READS.containsAll(this.methods)) {
+            throw new IllegalArgumentException("CallGuard can only check GET, HEAD and OPTIONS for repetition, but "
+                    + "callguard.http.methods is " + methods);
+        }
         this.maxOccurrences = maxOccurrences;
         this.ignoreFailed = ignoreFailed;
         this.excludes = excludePaths.stream().map(Http001Rule::glob).toList();
@@ -63,7 +70,7 @@ public final class Http001Rule implements DetectionRule {
         List<Invocation> ordered = flow.invocations().stream().sorted(Comparator.comparing(Invocation::start)).toList();
         for (Invocation inv : ordered) {
             String method = inv.method().toUpperCase(Locale.ROOT);
-            if (!method.equals("GET") && !method.equals("HEAD") && !method.equals("OPTIONS")) {
+            if (!READS.contains(method)) {
                 // a write may change what the next read returns: close the open groups it reaches
                 if (matches(readOnly, inv.path())) {
                     continue;

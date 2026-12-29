@@ -30,24 +30,40 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
 
 @AutoConfiguration
 @EnableConfigurationProperties(CallGuardProperties.class)
-@ConditionalOnExpression("${callguard.enabled:true} and ${callguard.http.enabled:true} and '${callguard.mode:WARN}' != 'OFF'")
+@Conditional(CallGuardAutoConfiguration.SwitchedOn.class)
 public class CallGuardAutoConfiguration {
 
     private static final Log log = LogFactory.getLog(CallGuardAutoConfiguration.class);
+
+    /** Binds the values as the properties do: YAML reads a bare {@code OFF} as false, which only binding turns back into OFF. */
+    static class SwitchedOn implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            Binder binder = Binder.get(context.getEnvironment());
+            return binder.bind("callguard.enabled", Boolean.class).orElse(true)
+                    && binder.bind("callguard.http.enabled", Boolean.class).orElse(true)
+                    && binder.bind("callguard.mode", CallGuardProperties.Mode.class).orElse(CallGuardProperties.Mode.WARN)
+                    != CallGuardProperties.Mode.OFF;
+        }
+    }
 
     private static Baseline readBaseline(CallGuardProperties.BaselineFile settings) {
         var file = java.nio.file.Path.of(settings.getFile());
