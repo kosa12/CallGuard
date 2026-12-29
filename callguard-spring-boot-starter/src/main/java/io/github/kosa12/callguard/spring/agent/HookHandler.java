@@ -29,6 +29,9 @@ final class HookHandler {
     }
 
     static Object enter(Object client, Object[] arguments) {
+        if (!ClientAdapter.runsInterceptors(client)) {
+            Layers.countSent();
+        }
         ClientAdapter adapter = ClientAdapter.of(client);
         if (adapter == null) {
             return null;

@@ -12,6 +12,7 @@ import io.github.kosa12.callguard.core.model.FlowSnapshot;
 import io.github.kosa12.callguard.core.model.Invocation;
 import io.github.kosa12.callguard.core.record.FlowRecorder;
 import io.github.kosa12.callguard.core.record.StackCapture;
+import io.github.kosa12.callguard.spring.web.CallGuardInterceptor;
 import io.github.kosa12.callguard.spring.web.HttpCallRecorder;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -31,6 +32,10 @@ import org.apache.hc.core5.http.message.BasicClassicHttpRequest;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -239,6 +244,77 @@ class ClientInstrumentationTest {
                 Layers.pop();
             }
         })).isEmpty();
+    }
+
+    private static void sendTwice(List<String> bodies, java.util.function.Function<String, Action> client) {
+        List<Invocation> calls = recorded(() -> {
+            for (String body : bodies) {
+                client.apply(body).run();
+            }
+        });
+        assertThat(calls).hasSize(2).noneMatch(Invocation::failed);
+        assertThat(calls.stream().map(Invocation::fingerprint).distinct()).hasSize(bodies.getFirst() == null ? 1 : 2);
+    }
+
+    @Test
+    void getsWithABodyAreNeverTakenToBeEqualAndGetsWithoutOneAre() {
+        for (List<String> bodies : List.of(List.of("{1}", "{2}"), java.util.Arrays.asList(null, (String) null))) {
+            for (var factory : List.of(new JdkClientHttpRequestFactory(),
+                    new BufferingClientHttpRequestFactory(new JdkClientHttpRequestFactory()))) {
+                RestClient spring = RestClient.builder().requestFactory(factory).build();
+                sendTwice(bodies, body -> () -> {
+                    var request = spring.method(HttpMethod.GET).uri(url);
+                    (body == null ? request : request.body(body)).retrieve().toBodilessEntity();
+                });
+            }
+            RestClient written = RestClient.builder().requestFactory(new JdkClientHttpRequestFactory()).build();
+            sendTwice(bodies, body -> () -> {
+                var request = written.method(HttpMethod.GET).uri(url);
+                (body == null ? request : request.body(out -> out.write(body.getBytes()))).retrieve().toBodilessEntity();
+            });
+            sendTwice(bodies, body -> () -> HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url))
+                    .method("GET", body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                    .build(), HttpResponse.BodyHandlers.discarding()));
+            sendTwice(bodies, body -> () -> {
+                try (CloseableHttpClient client = HttpClients.createDefault()) {
+                    HttpGet request = new HttpGet(url);
+                    if (body != null) {
+                        request.setEntity(new org.apache.hc.core5.http.io.entity.StringEntity(body));
+                    }
+                    client.execute(request, response -> null);
+                }
+            });
+            sendTwice(bodies, body -> () -> {
+                try (var client = org.apache.http.impl.client.HttpClients.createDefault()) {
+                    var request = org.apache.http.client.methods.RequestBuilder.get(url);
+                    if (body != null) {
+                        request.setEntity(new org.apache.http.entity.StringEntity(body));
+                    }
+                    client.execute(request.build()).close();
+                }
+            });
+            WebClient web = WebClient.create(url);
+            sendTwice(bodies, body -> () -> {
+                var request = web.method(HttpMethod.GET);
+                (body == null ? request : request.bodyValue(body)).retrieve().toBodilessEntity().block();
+            });
+        }
+    }
+
+    @Test
+    void anInterceptedCallCountsOnlyIfItWasSent() {
+        var watching = new CallGuardInterceptor(CALLS);
+        assertThat(recorded(() -> RestClient.builder().requestInterceptor(watching).build()
+                .get().uri(url).retrieve().toBodilessEntity())).hasSize(1);
+        assertThat(recorded(() -> RestClient.builder().requestInterceptor(watching)
+                .requestInterceptor((request, body, execution) -> new MockClientHttpResponse(new byte[0], 200)).build()
+                .get().uri(url).retrieve().toBodilessEntity())).isEmpty();
+        // a request class of the application's or of a mock server is as good as sent
+        assertThat(recorded(() -> RestClient.builder().requestInterceptor(watching).requestFactory((uri, method) -> {
+            var request = new MockClientHttpRequest(method, uri);
+            request.setResponse(new MockClientHttpResponse(new byte[0], 200));
+            return request;
+        }).build().get().uri(url).retrieve().toBodilessEntity())).hasSize(1);
     }
 
     @Test
