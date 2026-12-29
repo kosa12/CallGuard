@@ -8,12 +8,16 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.test.context.TestContext;
 import io.github.kosa12.callguard.core.record.FlowRecorder;
 import io.github.kosa12.callguard.spring.CallGuardProperties;
 import io.github.kosa12.callguard.spring.report.ReportCollector;
 
+@ExtendWith(OutputCaptureExtension.class)
 class CallGuardTestListenerTest {
 
     private final CallGuardTestListener listener = new CallGuardTestListener();
@@ -53,7 +57,7 @@ class CallGuardTestListenerTest {
     }
 
     @Test
-    void waitingForAStuckFlowGivesUpAndHonoursInterruption() throws Exception {
+    void waitingForAStuckFlowGivesUpSayingSoAndHonoursInterruption(CapturedOutput output) throws Exception {
         properties.setMode(CallGuardProperties.Mode.FAIL);
         TestContext context = context(Map.of(CallGuardProperties.class, properties, FlowRecorder.class, recorder,
                 ReportCollector.class, new ReportCollector()), null, true);
@@ -62,6 +66,7 @@ class CallGuardTestListenerTest {
         long start = System.nanoTime();
         run(context);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofSeconds(4));
+        assertThat(output).containsOnlyOnce("stopped waiting for requests still being handled after CallGuardTestListenerTest.sample");
 
         Thread.currentThread().interrupt();
         run(context);

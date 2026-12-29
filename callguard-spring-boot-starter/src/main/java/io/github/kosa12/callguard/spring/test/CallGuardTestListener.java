@@ -8,6 +8,8 @@ import io.github.kosa12.callguard.core.model.Frame;
 import io.github.kosa12.callguard.core.model.Violation;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.TestExecutionListener;
 
@@ -18,6 +20,7 @@ import org.springframework.test.context.TestExecutionListener;
  */
 public final class CallGuardTestListener implements TestExecutionListener {
 
+    private static final Log log = LogFactory.getLog(CallGuardTestListener.class);
     private static final long DRAIN_TIMEOUT_MS = 5_000;
 
     @Override
@@ -84,7 +87,12 @@ public final class CallGuardTestListener implements TestExecutionListener {
     /** The server thread analyses after the response is sent; give it a moment so its findings are not missed. */
     private static void awaitFlowsClosed(FlowRecorder recorder, String test) {
         long deadline = System.currentTimeMillis() + DRAIN_TIMEOUT_MS;
-        while (recorder.openFlows(test) > 0 && System.currentTimeMillis() < deadline) {
+        while (recorder.openFlows(test) > 0) {
+            if (System.currentTimeMillis() >= deadline) {
+                log.warn("CallGuard stopped waiting for requests still being handled after " + test
+                        + "; their findings cannot fail it");
+                return;
+            }
             try {
                 Thread.sleep(10);
             } catch (InterruptedException e) {

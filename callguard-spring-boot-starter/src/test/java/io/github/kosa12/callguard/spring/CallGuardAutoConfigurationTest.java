@@ -111,6 +111,15 @@ class CallGuardAutoConfigurationTest {
                 });
     }
 
+    @ParameterizedTest
+    @CsvSource({"false,false", "off,false", "no,false", "true,true", "on,true"})
+    void theAgentCanBeSwitchedOffInEverySpelling(String value, boolean on) {
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(CallGuardAutoConfiguration.class))
+                .withPropertyValues("callguard.http.instrument-clients=" + value, "callguard.reporting.json=false",
+                        "callguard.reporting.html=false")
+                .run(context -> assertThat(context.containsBean("callGuardClientInstrumentation")).isEqualTo(on));
+    }
+
     @Test
     void theReportCanBeWrittenWithoutSourcesOrWithExtraOnes() {
         withReportCollector(c -> assertThat(c.violations()).isEmpty(), "callguard.reporting.sources=false");
