@@ -13,16 +13,22 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 
 /** Keeps run-wide totals and the violations seen so far (bounded). Used by tests, FAIL mode and the JSON report. */
 public final class ReportCollector implements Reporter {
 
+    private static final Log log = LogFactory.getLog(ReportCollector.class);
     private static final int MAX_VIOLATIONS = 10_000;
 
     private final AtomicLong flows = new AtomicLong();
     private final AtomicLong calls = new AtomicLong();
     private final ConcurrentLinkedQueue<Violation> violations = new ConcurrentLinkedQueue<>();
+
+    private final AtomicBoolean full = new AtomicBoolean();
 
     private final Set<Violation> claimed = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -53,6 +59,9 @@ public final class ReportCollector implements Reporter {
             }
             if (violations.size() < MAX_VIOLATIONS) {
                 violations.add(v);
+            } else if (!full.getAndSet(true)) {
+                log.warn("CallGuard keeps no more than " + MAX_VIOLATIONS + " findings; further ones are missing from the "
+                        + "reports and fail no test");
             }
         });
     }

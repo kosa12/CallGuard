@@ -1,6 +1,7 @@
 package io.github.kosa12.callguard.core.model;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -16,7 +17,7 @@ public record RequestDescriptor(String method, String scheme, String host, int p
         StringBuilder sb = new StringBuilder();
         new TreeMap<>(query).forEach((k, vs) -> vs.forEach(v -> {
             sb.append(sb.isEmpty() ? '?' : '&').append(k).append('=')
-                    .append(k.toLowerCase().matches(".*(token|secret|password|key|auth|sig).*") ? "***" : v);
+                    .append(k.toLowerCase(Locale.ROOT).matches(".*(token|secret|passw|pwd|key|auth|sig|jwt|credential).*") ? "***" : v);
         }));
         return sb.toString();
     }

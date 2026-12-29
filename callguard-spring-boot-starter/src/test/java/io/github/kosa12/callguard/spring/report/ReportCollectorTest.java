@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import io.github.kosa12.callguard.core.model.FlowSnapshot;
 import io.github.kosa12.callguard.core.model.Violation;
 
+@ExtendWith(OutputCaptureExtension.class)
 class ReportCollectorTest {
 
     private static Violation violation(String testName) {
@@ -26,7 +30,7 @@ class ReportCollectorTest {
     }
 
     @Test
-    void memoryIsBounded() {
+    void memoryIsBoundedAndReachingTheLimitIsSaidOnce(CapturedOutput output) {
         ReportCollector collector = new ReportCollector();
         collector.report(violation(null).flow(), Collections.nCopies(10_001, violation(null)));
         assertThat(collector.violations()).hasSize(10_000);
@@ -37,5 +41,6 @@ class ReportCollectorTest {
                         + i, java.util.List.of(), 0, 0, io.github.kosa12.callguard.core.model.Violation.Confidence.LOW, "r"))
                 .toList());
         assertThat(collector.distinctFindings()).hasSize(10_000);
+        assertThat(output).containsOnlyOnce("no more than 10000 findings");
     }
 }

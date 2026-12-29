@@ -31,7 +31,6 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -62,6 +61,13 @@ public class CallGuardAutoConfiguration {
                     && binder.bind("callguard.http.enabled", Boolean.class).orElse(true)
                     && binder.bind("callguard.mode", CallGuardProperties.Mode.class).orElse(CallGuardProperties.Mode.WARN)
                     != CallGuardProperties.Mode.OFF;
+        }
+    }
+
+    static class AgentSwitchedOn implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            return Binder.get(context.getEnvironment()).bind("callguard.http.instrument-clients", Boolean.class).orElse(true);
         }
     }
 
@@ -157,7 +163,7 @@ public class CallGuardAutoConfiguration {
 
     /** Watches clients however they are created, by rewriting them with a Java agent. */
     @Bean
-    @ConditionalOnProperty(name = "callguard.http.instrument-clients", matchIfMissing = true)
+    @Conditional(AgentSwitchedOn.class)
     ClientInstrumentation callGuardClientInstrumentation(HttpCallRecorder calls) {
         return ClientInstrumentation.start(calls);
     }

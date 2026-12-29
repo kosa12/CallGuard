@@ -268,7 +268,7 @@ All properties are optional, and your IDE completes and documents them.
 | `http.ignore-failed-requests` | `true` | Failed calls do not count |
 | `http.fingerprint-headers` | | Extra headers that make requests different (`Authorization`, `Cookie`, tenant and `Accept*` always do) |
 | `http.ignored-query-params` | | Query parameters that do not make requests different |
-| `http.max-invocations-per-flow` | `1000` | Most calls recorded per request |
+| `http.max-invocations-per-flow` | `1000` | Most calls recorded per request; a warning says when there were more |
 | `http.write-invalidates` | `host` | How far a write reaches: `host`, `resource`, `none` |
 | `http.read-only-paths` | | Paths that change nothing, whatever the method |
 | `exclude.paths` | `/actuator/**,/oauth/token,/health` | Downstream paths never reported |

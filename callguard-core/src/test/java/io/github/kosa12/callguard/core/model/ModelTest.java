@@ -41,6 +41,9 @@ class ModelTest {
         assertThat(request(Map.of()).displayQuery()).isEmpty();
         assertThat(request(Map.of("page", List.of("1", "2"), "api_key", List.of("abc"))).displayQuery())
                 .isEqualTo("?api_key=***&page=1&page=2");
+        for (String name : List.of("pwd", "passwd", "Password", "jwt", "credentials", "X-Amz-Credential")) {
+            assertThat(request(Map.of(name, List.of("abc"))).displayQuery()).isEqualTo("?" + name + "=***");
+        }
     }
 
     private RequestDescriptor request(Map<String, List<String>> query) {

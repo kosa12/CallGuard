@@ -61,6 +61,10 @@ public final class CallGuardFilter extends OncePerRequestFilter {
             recorder.close(flowId, closed -> {
                 FlowSnapshot flow = new FlowSnapshot(closed.id(), closed.entryPoint(), closed.testName(),
                         closed.invocations(), closed.dropped(), route(req));
+                if (flow.dropped() > 0) {
+                    log.warn("CallGuard checked only the first " + flow.invocations().size() + " calls of " + flow.entryPoint()
+                            + " and ignored " + flow.dropped() + "; raise callguard.http.max-invocations-per-flow to check them all");
+                }
                 List<Violation> violations = engine.analyze(flow);
                 reporters.forEach(r -> r.report(flow, violations));
             });
