@@ -50,7 +50,7 @@ CallGuard is on Maven Central. Add it to your application:
 <dependency>
     <groupId>io.github.kosa12</groupId>
     <artifactId>callguard-spring-boot-starter</artifactId>
-    <version>0.5.0</version>
+    <version>0.5.1</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -65,8 +65,9 @@ Findings are printed to the console and written to `target/callguard/`: open `re
 `report.json` from a script. The HTML report shows a finding hit by several tests once, groups them by the route that
 handled the request (such as `/users/{name}`), puts what is not in your baseline first, and needs no network or scripts.
 
-Each line of a call path links to the source file, with the calling lines highlighted, as in a coverage report. The
-pages are written to `sources/` next to `report.html`, so **keep the whole `target/callguard/` directory** when you
+Each line of a call path links to the source file, with the calling lines highlighted, as in a coverage report. Notes
+under those lines say which call passes there, where it goes next, where the paths diverge and which request is repeated. A
+finding reached in different ways lists each of them, and every one has source pages of its own. The pages are written to `sources/` next to `report.html`, so **keep the whole `target/callguard/` directory** when you
 archive it in CI.
 
 > [!WARNING]

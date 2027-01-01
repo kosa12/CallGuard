@@ -38,14 +38,20 @@ public final class ConsoleReporter implements Reporter {
             sb.append('\n');
         }
         if (v.invocations().size() > 1) { // a custom rule may report fewer calls, or none
-            sb.append(divergence(v.invocations().get(0).stack(), v.invocations().get(1).stack())).append("\n\n");
+            sb.append(divergence(v.invocations())).append("\n\n");
         }
         sb.append("Confidence: ").append(v.confidence()).append("\n\n");
         sb.append("Recommendation:\n  ").append(v.recommendation()).append('\n');
         return sb.toString();
     }
 
-    /** Where the first two call paths part ways (stacks are outermost-first). */
+    /** Where the first call's path and the first different one part ways. */
+    static String divergence(List<Invocation> calls) {
+        List<Frame> first = calls.getFirst().stack();
+        return divergence(first, calls.stream().map(Invocation::stack).filter(s -> !s.equals(first)).findFirst().orElse(first));
+    }
+
+    /** Where two call paths part ways (stacks are outermost-first). */
     static String divergence(List<Frame> a, List<Frame> b) {
         int n = Math.min(a.size(), b.size());
         for (int i = 0; i < n; i++) {

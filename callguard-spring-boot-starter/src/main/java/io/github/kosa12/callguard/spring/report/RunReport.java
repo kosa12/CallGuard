@@ -18,7 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
+import java.util.function.BiFunction;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -109,19 +110,22 @@ public final class RunReport {
                 Baseline.add(file, collectors.stream().flatMap(c -> c.distinctFindings().stream()).toList())));
         COLLECTORS.forEach((dir, collectors) -> write(dir.resolve("report.json"),
                 () -> JsonReport.render(flows(collectors), calls(collectors), violations(collectors))));
-        PAGES.forEach((dir, collectors) -> write(dir.resolve("report.html"),
-                () -> HtmlReport.render(flows(collectors), calls(collectors), violations(collectors),
-                        v -> collectors.stream().anyMatch(c -> c.isAccepted(v)),
-                        sources(dir, violations(collectors)))));
+        PAGES.forEach((dir, collectors) -> write(dir.resolve("report.html"), () -> {
+            List<Violation> violations = violations(collectors);
+            Predicate<Violation> accepted = v -> collectors.stream().anyMatch(c -> c.isAccepted(v));
+            return HtmlReport.render(flows(collectors), calls(collectors), violations, accepted,
+                    sources(dir, violations, accepted));
+        }));
     }
 
     /** The report is still worth writing when the source pages cannot be. */
-    private static Function<Frame, String> sources(Path dir, List<Violation> violations) {
+    private static BiFunction<Violation, Frame, String> sources(Path dir, List<Violation> violations,
+                                                                Predicate<Violation> accepted) {
         try {
-            return SourcePages.write(dir, List.copyOf(SOURCES.get(dir)), violations);
+            return SourcePages.write(dir, List.copyOf(SOURCES.get(dir)), violations, accepted);
         } catch (IOException e) {
             System.err.println("CallGuard could not write the source pages under " + dir + ": " + e);
-            return frame -> null;
+            return (finding, frame) -> null;
         }
     }
 
