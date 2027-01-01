@@ -61,7 +61,7 @@ class HtmlReportTest {
     @Test
     void framesLinkToTheirSourceWhenThereIsOne() {
         String html = HtmlReport.render(1, 2, List.of(finding("t", "/a", Violation.Confidence.LOW)), v -> false,
-                frame -> "sources/com/example/Shop.java.html#L" + frame.line());
+                (finding, frame) -> "sources/com/example/Shop.java.html#L" + frame.line());
         assertThat(html).contains("<a href=\"sources/com/example/Shop.java.html#L3\">Shop.buy(Shop.java:3)</a>");
     }
 

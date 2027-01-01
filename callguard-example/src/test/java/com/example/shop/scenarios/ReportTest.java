@@ -21,10 +21,10 @@ class ReportTest extends ShopTestSupport {
         awaitFlows(1);
         RunReport.writeAll(); // normally happens when the test JVM exits
 
-        String page = "sources/com/example/shop/order/OrderService.java.html";
+        String page = "sources/f1/com/example/shop/order/OrderService.java.html";
         assertThat(Files.readString(Path.of("target/report-test/report.html"))).contains("href=\"" + page + "#L25\"");
         assertThat(Files.readString(Path.of("target/report-test", page)))
-                .contains("<tr id=\"L25\" class=\"hit\">", "customers.getCustomer(request.customerId())");
+                .contains("<tr id=\"L25\" class=\"hit\">", "customers.getCustomer(request.customerId())", "Paths diverge here:");
         assertThat(Files.readString(Path.of("target/report-test/report.json")))
                 .containsPattern("\"violationsByEntryPoint\": \\{\\s*\"POST /orders\": 1");
     }
